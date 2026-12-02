@@ -2,7 +2,7 @@ const journeyTabs = document.querySelectorAll('[data-tab-group="journeys"] .tab'
 const journeyData = document.getElementById('journeyCarouselData');
 const journeyRows = journeyData ? JSON.parse(journeyData.textContent || '[]') : [];
 const emptyState = document.getElementById('emptyState');
-const mapFeatureData = document.getElementById('safariTrakMapFeatures');
+const mapFeatureData = document.getElementById('journeyMapFeatureData');
 const journeyMapFeatures = mapFeatureData ? JSON.parse(mapFeatureData.textContent || '[]') : [];
 const previousJourneyButton = document.getElementById('previousJourney');
 const nextJourneyButton = document.getElementById('nextJourney');

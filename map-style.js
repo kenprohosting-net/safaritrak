@@ -236,10 +236,27 @@
       palette.buildingHighlight,
     ];
     const roadLabelMinZooms = {
-      roadname_major: 8,
-      roadname_pri: 9,
-      roadname_sec: 10,
-      roadname_minor: 13,
+      roadname_major: 7,
+      roadname_pri: 8,
+      roadname_sec: 9,
+      roadname_minor: 12,
+    };
+    const placeLabelMinZooms = {
+      place_city_r6: 7,
+      place_city_r5: 7,
+      place_city_dot_r7: 6,
+      place_city_dot_r4: 5,
+      place_city_dot_r2: 4,
+      place_city_dot_z7: 6,
+      place_capital_dot_z7: 6,
+      place_town: 7,
+      place_villages: 8,
+      place_suburbs: 10,
+      place_hamlet: 10,
+    };
+    const poiLabelMinZooms = {
+      poi_stadium: 13,
+      poi_park: 13,
     };
 
     addClassifiedLandUse(map, palette);
@@ -268,8 +285,11 @@
 
     for (const layer of layers) {
       const id = layer.id.toLowerCase();
-      if (Object.hasOwn(roadLabelMinZooms, layer.id)) {
-        map.setLayerZoomRange(layer.id, roadLabelMinZooms[layer.id], 24);
+      const labelMinZoom = roadLabelMinZooms[layer.id]
+        ?? placeLabelMinZooms[layer.id]
+        ?? poiLabelMinZooms[layer.id];
+      if (labelMinZoom !== undefined) {
+        map.setLayerZoomRange(layer.id, labelMinZoom, 24);
       }
       if ((layer.id === 'building' || layer.id === 'building-top') && layer.type === 'fill') {
         map.setLayerZoomRange(layer.id, Math.max(layer.minzoom || 0, 14), layer.maxzoom || 24);
@@ -311,9 +331,20 @@
         }
       } else if (layer.type === 'symbol' && layer.layout?.['text-field']) {
         const isWaterLabel = id.startsWith('water');
-        const isMajorPlace = /^place_(country|state|continent|city|town)/.test(id);
+        const isMajorPlace = /^place_(country|state|continent|city|town|villages|suburbs|hamlet)/.test(id);
+        const isLocalSettlement = /^place_(town|villages|suburbs|hamlet)/.test(id);
         const isLandmark = id === 'poi_stadium';
         const isPark = id === 'poi_park';
+        if (isLocalSettlement) {
+          map.setLayoutProperty(layer.id, 'text-size', [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            8, 11,
+            12, 13,
+            16, 15,
+          ]);
+        }
         map.setPaintProperty(
           layer.id,
           'text-color',
@@ -326,7 +357,7 @@
                 : isPark ? palette.poiPark : palette.label
         );
         map.setPaintProperty(layer.id, 'text-halo-color', palette.labelHalo);
-        map.setPaintProperty(layer.id, 'text-halo-width', isMajorPlace ? 1.5 : 1.2);
+        map.setPaintProperty(layer.id, 'text-halo-width', isLocalSettlement ? 1.8 : isMajorPlace ? 1.5 : 1.2);
         map.setPaintProperty(layer.id, 'text-opacity', 0.96);
       }
     }

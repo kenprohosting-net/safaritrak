@@ -22,9 +22,21 @@
       : route[0].map(Number);
     const nextPoint = route.find(point => Math.abs(Number(point[0]) - origin[0]) > 1e-6
       || Math.abs(Number(point[1]) - origin[1]) > 1e-6);
+    const toRadians = value => value * Math.PI / 180;
+    const routeDistanceKm = route.slice(1).reduce((distance, point, index) => {
+      const previous = route[index];
+      const latitudeDelta = toRadians(Number(point[1]) - Number(previous[1]));
+      const longitudeDelta = toRadians(Number(point[0]) - Number(previous[0]));
+      const previousLatitude = toRadians(Number(previous[1]));
+      const latitude = toRadians(Number(point[1]));
+      const haversine = Math.sin(latitudeDelta / 2) ** 2
+        + Math.cos(previousLatitude) * Math.cos(latitude) * Math.sin(longitudeDelta / 2) ** 2;
+      const arc = Math.min(1, Math.max(0, haversine));
+      return distance + 6371 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc));
+    }, 0);
+    const zoom = Math.max(9, Math.min(17, 17 - Math.log2(Math.max(1, routeDistanceKm))));
     const bearing = nextPoint
       ? (() => {
-        const toRadians = value => value * Math.PI / 180;
         const fromLat = toRadians(origin[1]);
         const toLat = toRadians(Number(nextPoint[1]));
         const deltaLng = toRadians(Number(nextPoint[0]) - origin[0]);
@@ -37,7 +49,7 @@
     const canvas = map.getCanvas();
     map.easeTo({
       center: origin,
-      zoom: 16,
+      zoom,
       bearing,
       offset: [-canvas.clientWidth * 0.22, canvas.clientHeight * 0.25],
       duration: 500,

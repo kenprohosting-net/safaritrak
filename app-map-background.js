@@ -2,14 +2,16 @@
   const mapElement = document.getElementById('appMapBackground');
   if (!mapElement) return;
 
-  const isJourneyPage = mapElement.dataset.mapPage === 'journeys';
-  const isGroupsPage = mapElement.dataset.mapPage === 'groups';
-  const isMessagesPage = mapElement.dataset.mapPage === 'messages';
-  const isCarHirePage = mapElement.dataset.mapPage === 'car-hire';
-  const isPlacesPage = mapElement.dataset.mapPage === 'places';
-  const isProfilePage = mapElement.dataset.mapPage === 'profile';
-  const isSchoolPage = mapElement.dataset.mapPage === 'school';
-  const journeyFeaturesStorageKey = `safaritrak-selected-journey-${mapElement.dataset.mapUserId}`;
+  let isJourneyPage = mapElement.dataset.mapPage === 'journeys';
+  let isGroupsPage = mapElement.dataset.mapPage === 'groups';
+  let isMessagesPage = mapElement.dataset.mapPage === 'messages';
+  let isCarHirePage = mapElement.dataset.mapPage === 'car-hire';
+  let isPlacesPage = mapElement.dataset.mapPage === 'places';
+  let isProfilePage = mapElement.dataset.mapPage === 'profile';
+  let isSchoolPage = mapElement.dataset.mapPage === 'school';
+  let pageTransitioning = mapElement.dataset.pageTransitioning === 'true';
+  const savedMapView = window.SafariTrakMapView?.read() || null;
+  const savedMapProjection = savedMapView?.projection === 'globe' ? 'globe' : 'flat';
   let map;
   let fallbackMessage;
   let userMarker;
@@ -25,17 +27,9 @@
   let mapLoadStarted = false;
   let journeyFeatures = [];
   let sharedLocationFeatures = [];
-
-  try {
-    const savedJourneyFeatures = sessionStorage.getItem(journeyFeaturesStorageKey);
-    if (savedJourneyFeatures) {
-      const parsedFeatures = JSON.parse(savedJourneyFeatures);
-      if (Array.isArray(parsedFeatures)) journeyFeatures = parsedFeatures;
-    }
-  } catch (error) {
-    console.warn('SafariTrak could not restore the selected journey route.', error);
-  }
-  pendingFeatureFit = journeyFeatures.length > 0;
+  let pageFitPending = pageTransitioning;
+  let pageFitSettled = false;
+  let pageLocationFocusPending = false;
 
   function activateMap() {
     document.body.classList.add('map-background-visible');
@@ -82,6 +76,10 @@
   }
 
   function renderFeatures() {
+    if (pageTransitioning) {
+      pendingFeatureRender = true;
+      return;
+    }
     if (!map?.isStyleLoaded()) {
       pendingFeatureRender = true;
       return;
@@ -98,7 +96,12 @@
       const markerElement = document.createElement('button');
       markerElement.type = 'button';
       markerElement.className = `app-map-marker app-map-marker--${kind}`;
-      markerElement.setAttribute('aria-label', String(feature.label || 'Map location'));
+      markerElement.setAttribute(
+        'aria-label',
+        kind === 'rental'
+          ? `${feature.label || 'Pickup'}: ${feature.description || 'Vehicle pickup location'}`
+          : String(feature.label || 'Map location')
+      );
       if (feature.routeStroke) {
         markerElement.style.setProperty('--marker-color', feature.routeStroke);
       } else if (feature.routeColor) {
@@ -119,6 +122,7 @@
         bus: 'fa-solid fa-bus',
         student: 'fa-solid fa-child-reaching',
         dropoff: 'fa-solid fa-house',
+        rental: 'fa-solid fa-location-dot',
       };
       if (iconClasses[kind]) {
         const icon = document.createElement('i');
@@ -230,6 +234,21 @@
     features = Array.isArray(nextFeatures) ? nextFeatures : [];
     if (features.length || journeyFeatures.length) activateMap();
     renderFeatures();
+    if (pageFitPending && pageFitSettled) fitPageFeatures();
+  }
+
+  function fitPageFeatures() {
+    if (!pageFitPending || !map?.isStyleLoaded()) return false;
+    const pageFeatures = isJourneyPage && journeyFeatures.length
+      ? journeyFeatures
+      : [...features, ...sharedLocationFeatures];
+    if (!pageFeatures.length) return false;
+
+    map.resize();
+    if (!fitFeatureBounds(pageFeatures)) return false;
+    pendingFeatureFit = false;
+    pageFitPending = false;
+    return true;
   }
 
   function journeyFitPadding() {
@@ -275,7 +294,7 @@
   }
 
   function fitFeatureBounds(targetFeatures = [...features, ...journeyFeatures, ...sharedLocationFeatures]) {
-    if (!map?.isStyleLoaded() || !targetFeatures.length) return;
+    if (!map?.isStyleLoaded() || !targetFeatures.length) return false;
     if (isJourneyPage) {
       map.setProjection({ type: 'mercator' });
     }
@@ -286,7 +305,7 @@
       const routeStart = validPoint(routeFeature)
         ? [Number(routeFeature.lng), Number(routeFeature.lat)]
         : routeCoordinates[0];
-      if (window.SafariTrakRouteDirections?.focusMobileRoute(map, routeCoordinates, routeStart)) return;
+      if (window.SafariTrakRouteDirections?.focusMobileRoute(map, routeCoordinates, routeStart)) return true;
     }
     const coordinates = [];
     targetFeatures.forEach(feature => {
@@ -300,7 +319,7 @@
         });
       }
     });
-    if (!coordinates.length) return;
+    if (!coordinates.length) return false;
 
     const longitudes = coordinates.map(([lng]) => lng);
     const latitudes = coordinates.map(([, lat]) => lat);
@@ -335,6 +354,7 @@
       maxZoom: 15,
       duration: 500,
     });
+    return true;
   }
 
   function focusFeatures(nextFeatures) {
@@ -342,8 +362,11 @@
     if (features.length) activateMap();
     pendingFeatureFit = true;
     renderFeatures();
-    fitFeatureBounds(features);
-    if (map?.isStyleLoaded()) pendingFeatureFit = false;
+    if (pageTransitioning || pageFitPending) {
+      if (pageFitSettled) fitPageFeatures();
+      return;
+    }
+    if (fitFeatureBounds(features)) pendingFeatureFit = false;
   }
 
   function setSharedLocationFeatures(nextFeatures, { fit = false } = {}) {
@@ -351,31 +374,32 @@
     if (sharedLocationFeatures.length) activateMap();
     if (fit) pendingFeatureFit = true;
     renderFeatures();
-    if (fit) fitFeatureBounds();
-    if (fit && map?.isStyleLoaded()) pendingFeatureFit = false;
+    if ((pageTransitioning || pageFitPending) && fit) {
+      if (pageFitSettled) fitPageFeatures();
+      return;
+    }
+    if (fit && fitFeatureBounds()) pendingFeatureFit = false;
   }
 
   function setJourneyFeatures(nextFeatures, { focus = false } = {}) {
     journeyFeatures = Array.isArray(nextFeatures) ? nextFeatures : [];
-    try {
-      if (journeyFeatures.length) {
-        sessionStorage.setItem(journeyFeaturesStorageKey, JSON.stringify(journeyFeatures));
-      } else {
-        sessionStorage.removeItem(journeyFeaturesStorageKey);
-      }
-    } catch (error) {
-      console.warn('SafariTrak could not save the selected journey route for other pages.', error);
-    }
     if (journeyFeatures.length) activateMap();
     if (focus) pendingFeatureFit = true;
     renderFeatures();
-    if (focus) fitFeatureBounds(journeyFeatures);
-    if (focus && map?.isStyleLoaded()) pendingFeatureFit = false;
+    if ((pageTransitioning || pageFitPending) && focus) {
+      if (pageFitSettled) fitPageFeatures();
+      return;
+    }
+    if (focus && fitFeatureBounds(journeyFeatures)) pendingFeatureFit = false;
   }
 
   function showSearchLocation(point) {
     if (!validPoint(point)) throw new TypeError('A valid latitude and longitude are required.');
     activateMap();
+    if (pageTransitioning) {
+      pendingSearchLocation = point;
+      return;
+    }
     if (!map || !map.loaded()) {
       pendingSearchLocation = point;
       return;
@@ -411,17 +435,22 @@
   }
 
   function clearSearchLocation() {
+    pendingSearchLocation = null;
+    if (pageTransitioning) return;
     searchMarker?.remove();
     searchMarker = null;
-    pendingSearchLocation = null;
     window.SafariTrakPageMap.searchMarker = null;
   }
 
-  function setUserLocation(lat, lng, zoom = 16, recenter = false) {
+  function setUserLocation(lat, lng, zoom = 16, recenter = false, userInitiated = false) {
     const point = { lat: Number(lat), lng: Number(lng) };
     if (!validPoint(point)) throw new TypeError('A valid latitude and longitude are required.');
     activateMap();
-    pendingUserLocation = { ...point, zoom, recenter };
+    const shouldRecenter = (pageLocationFocusPending && !features.length && !sharedLocationFeatures.length)
+      || (recenter && (userInitiated || !isJourneyPage));
+    pendingUserLocation = { ...point, zoom, recenter: shouldRecenter };
+    if (pageLocationFocusPending) pageLocationFocusPending = false;
+    if (pageTransitioning) return;
     if (!map?.loaded()) return;
     if (userMarker) userMarker.remove();
     const markerElement = document.createElement('div');
@@ -432,10 +461,10 @@
     userMarker = new maplibregl.Marker({ element: markerElement, anchor: 'center' })
       .setLngLat([point.lng, point.lat])
       .addTo(map);
-    if (recenter) {
+    if (shouldRecenter) {
       map.flyTo({ center: [point.lng, point.lat], zoom, essential: true, duration: 850 });
       map.once('moveend', keepUserLocationVisible);
-    } else {
+    } else if (!savedMapView) {
       keepUserLocationVisible();
     }
   }
@@ -443,6 +472,7 @@
   window.SafariTrakPageMap = {
     setFeatures,
     focusFeatures,
+    fitPageFeatures,
     setSharedLocationFeatures,
     setJourneyFeatures,
     setUserLocation,
@@ -489,7 +519,7 @@
     map.easeTo({ center, duration: 500 });
   }
 
-  function requestUserLocation(recenter = true) {
+  function requestUserLocation(recenter = true, userInitiated = false) {
     if (!navigator.geolocation) {
       showMapError('This browser does not support device location. Map content remains available.');
       return;
@@ -502,7 +532,7 @@
       position => {
         locateButton?.classList.remove('is-loading');
         window.SafariTrakMapView?.saveLocation(position);
-        setUserLocation(position.coords.latitude, position.coords.longitude, 16, recenter);
+        setUserLocation(position.coords.latitude, position.coords.longitude, 16, recenter, userInitiated);
         locateButton?.setAttribute('aria-label', 'Your current location is shown on the map');
       },
       error => {
@@ -523,11 +553,11 @@
       map = new maplibregl.Map({
         container: mapElement,
         style: mapStyle(),
-        center: [36.817223, -1.286389],
-        zoom: 15,
-        bearing: 0,
-        pitch: 0,
-        projection: { type: 'mercator' },
+        center: savedMapView ? [savedMapView.lng, savedMapView.lat] : [36.817223, -1.286389],
+        zoom: savedMapView ? savedMapView.zoom : 15,
+        bearing: savedMapView ? savedMapView.bearing : 0,
+        pitch: savedMapView ? savedMapView.pitch : 0,
+        projection: { type: savedMapProjection === 'globe' ? 'globe' : 'mercator' },
         attributionControl: false,
         interactive: true,
         dragRotate: false,
@@ -550,19 +580,19 @@
       }
       map.on('style.load', () => {
         applyMapStyle();
-        map.setProjection({ type: 'mercator' });
+        map.setProjection({ type: savedMapProjection === 'globe' ? 'globe' : 'mercator' });
         map.resize();
         if (pendingFeatureRender || features.length || journeyFeatures.length) renderFeatures();
-        if (pendingFeatureFit) {
-          fitFeatureBounds();
+        if (pageFitPending && pageFitSettled && fitPageFeatures()) return;
+        if (pendingFeatureFit && !pageTransitioning && !pageFitPending && fitFeatureBounds()) {
           pendingFeatureFit = false;
         }
       });
       map.on('load', () => {
         mapElement.classList.add('is-ready');
         renderFeatures();
-        if (pendingFeatureFit) {
-          fitFeatureBounds();
+        if (pageFitPending && pageFitSettled && fitPageFeatures()) return;
+        if (pendingFeatureFit && !pageTransitioning && !pageFitPending && fitFeatureBounds()) {
           pendingFeatureFit = false;
         }
         if (pendingUserLocation) {
@@ -576,40 +606,38 @@
         if (pendingSearchLocation) showSearchLocation(pendingSearchLocation);
         map.on('moveend', () => window.SafariTrakMapView?.save(
           map,
-          'flat'
+          savedMapProjection
         ));
+        window.SafariTrakMapView?.save(map, savedMapProjection);
         document.dispatchEvent(new Event('safaritrak-map-ready'));
         if (!startupLocationRequested) {
           startupLocationRequested = true;
-          requestUserLocation(true);
+          requestUserLocation(!savedMapView);
         }
       });
-      if (isSchoolPage) {
-        map.on('click', event => {
-          if (event.originalEvent?.target?.closest?.('.maplibregl-ctrl, .app-map-marker')) return;
+      map.on('click', event => {
+        if (event.originalEvent?.target?.closest?.('.maplibregl-ctrl, .app-map-marker')) return;
+        if (isSchoolPage) {
           document.dispatchEvent(new CustomEvent('safaritrak:school-map-click', {
             detail: {
               lat: event.lngLat.lat,
               lng: event.lngLat.lng,
             },
           }));
-        });
-      }
-      if (isPlacesPage) {
-        map.on('click', event => {
-          if (event.originalEvent?.target?.closest?.('.maplibregl-ctrl, .app-map-marker')) return;
+        }
+        if (isPlacesPage) {
           document.dispatchEvent(new CustomEvent('safaritrak:places-map-click', {
             detail: {
               lat: event.lngLat.lat,
               lng: event.lngLat.lng,
             },
           }));
-        });
-      }
+        }
+      });
       map.on('idle', () => {
         if (pendingFeatureRender) renderFeatures();
-        if (pendingFeatureFit) {
-          fitFeatureBounds();
+        if (pageFitPending && pageFitSettled && fitPageFeatures()) return;
+        if (pendingFeatureFit && !pageTransitioning && !pageFitPending && fitFeatureBounds()) {
           pendingFeatureFit = false;
         }
       });
@@ -650,7 +678,7 @@
     document.head.append(script);
   }
 
-  document.getElementById('appMapLocate')?.addEventListener('click', requestUserLocation);
+  document.getElementById('appMapLocate')?.addEventListener('click', () => requestUserLocation(true, true));
   const focusButton = document.getElementById('appMapFocus');
   const setMapFocus = focused => {
     document.body.classList.toggle('map-focus-mode', focused);
@@ -676,18 +704,56 @@
   document.addEventListener('safaritrak-panels-restored', () => {
     setMapFocus(false);
   });
-  if (!isJourneyPage && !isGroupsPage && !isMessagesPage && !isProfilePage && !isSchoolPage) {
-    mapElement.addEventListener('pointerdown', event => {
-      if (event.target.closest('.maplibregl-ctrl, .app-map-marker')) return;
-      if (isPlacesPage && document.getElementById('addPlaceModal')?.classList.contains('is-map-picking')) return;
-      setMapFocus(true);
-    });
-  }
+  mapElement.addEventListener('pointerdown', event => {
+    if (event.target.closest('.maplibregl-ctrl, .app-map-marker')) return;
+    if (isJourneyPage || isGroupsPage || isMessagesPage || isProfilePage || isSchoolPage) return;
+    if (isPlacesPage && document.getElementById('addPlaceModal')?.classList.contains('is-map-picking')) return;
+    setMapFocus(true);
+  });
   const themeObserver = new MutationObserver(() => {
     if (!map) return;
     map.setStyle(mapStyle(document.documentElement.dataset.theme), { diff: false });
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  document.addEventListener('safaritrak:app-page-change', event => {
+    const page = event.detail?.mapPage;
+    if (typeof page !== 'string') return;
+    pageTransitioning = true;
+    mapElement.dataset.pageTransitioning = 'true';
+    pageFitPending = true;
+    pageFitSettled = false;
+    features = [];
+    journeyFeatures = [];
+    sharedLocationFeatures = [];
+    pendingSearchLocation = null;
+    pendingFeatureRender = true;
+    pageLocationFocusPending = page === 'places';
+    isJourneyPage = page === 'journeys';
+    isGroupsPage = page === 'groups';
+    isMessagesPage = page === 'messages';
+    isCarHirePage = page === 'car-hire';
+    isPlacesPage = page === 'places';
+    isProfilePage = page === 'profile';
+    isSchoolPage = page === 'school';
+  });
+  document.addEventListener('safaritrak:app-page-settled', () => {
+    pageTransitioning = false;
+    mapElement.dataset.pageTransitioning = 'false';
+    pageFitSettled = true;
+    map?.resize();
+    renderFeatures();
+    if (pendingUserLocation) {
+      const { lat, lng, zoom, recenter } = pendingUserLocation;
+      setUserLocation(lat, lng, zoom, recenter);
+    }
+    if (pendingSearchLocation) {
+      showSearchLocation(pendingSearchLocation);
+    } else {
+      clearSearchLocation();
+    }
+    fitPageFeatures();
+  });
 
   const initialFeatureData = document.getElementById('safariTrakMapFeatures');
   if (initialFeatureData && !isJourneyPage) {

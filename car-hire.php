@@ -71,7 +71,7 @@ require __DIR__ . '/backend/views/app-shell-start.php';
     </label>
     <p class="rental-status" id="rentalStatus" role="status" aria-live="polite">Loading available vehicles…</p>
     <div class="rental-vehicle-list" id="rentalVehicles" aria-live="polite"></div>
-    <p class="rental-map-status" id="rentalMapStatus" role="status" aria-live="polite">Vehicle pickup locations appear on the map when provided by partners.</p>
+    <p class="rental-map-status" id="rentalMapStatus" role="status" aria-live="polite">Pickup spots are marked on the map. Select a flag or vehicle for details.</p>
 
     <details class="rental-my-bookings">
       <summary><span><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> My booking requests</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>

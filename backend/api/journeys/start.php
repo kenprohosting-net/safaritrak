@@ -42,6 +42,8 @@ $errors = [];
 
 if ($startLabel === '') {
     $errors['start_label'] = 'Enter your starting point.';
+} elseif (preg_match('/^current location(?:\s*\(|$)/i', $startLabel)) {
+    $errors['start_label'] = 'Resolve your current location to a named place before saving the journey.';
 }
 if ($endLabel === '') {
     $errors['end_label'] = 'Enter your destination.';

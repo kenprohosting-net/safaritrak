@@ -192,11 +192,11 @@ require __DIR__ . '/backend/views/app-shell-start.php';
           ?>
           <tr>
             <td><?php if ($vehicle['photo_url']): ?><img class="fleet-vehicle-thumb" src="<?= htmlspecialchars($vehicle['photo_url'], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars(trim($vehicle['make'] . ' ' . $vehicle['model']), ENT_QUOTES, 'UTF-8') ?>" loading="lazy"><?php else: ?><span class="fleet-vehicle-thumb fleet-vehicle-thumb--empty"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?></td>
-            <td><strong><?= htmlspecialchars(trim($vehicle['make'] . ' ' . $vehicle['model']), ENT_QUOTES, 'UTF-8') ?></strong><small><?= $vehicle['year'] ? (int) $vehicle['year'] . ' · ' : '' ?><?= htmlspecialchars($vehicle['category'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($vehicle['registration_number'], ENT_QUOTES, 'UTF-8') ?></small><small><?= !empty($vehicle['quotation_required']) || $vehicle['daily_rate'] === null ? 'Price on request' : htmlspecialchars($vehicle['currency'], ENT_QUOTES, 'UTF-8') . ' ' . number_format((float) $vehicle['daily_rate']) . '/day' ?></small></td>
+            <td><strong><?= htmlspecialchars(trim($vehicle['make'] . ' ' . $vehicle['model']), ENT_QUOTES, 'UTF-8') ?></strong><small><?= $vehicle['year'] ? (int) $vehicle['year'] . ' · ' : '' ?><?= htmlspecialchars($vehicle['category'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($vehicle['registration_number'], ENT_QUOTES, 'UTF-8') ?></small><small><?= !empty($vehicle['quotation_required']) || $vehicle['daily_rate'] === null ? 'Price on request' : htmlspecialchars($vehicle['currency'], ENT_QUOTES, 'UTF-8') . ' ' . number_format((float) $vehicle['daily_rate']) . '/day' ?></small><small><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= htmlspecialchars((string) ($vehicle['pickup_location'] ?? ''), ENT_QUOTES, 'UTF-8') ?: 'Pickup location needed' ?></small></td>
             <td><?= htmlspecialchars(ucfirst((string) ($vehicle['transmission'] ?? 'Not specified')), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(ucfirst((string) ($vehicle['fuel_type'] ?? 'Not specified')), ENT_QUOTES, 'UTF-8') ?><small><?= (int) $vehicle['seats'] ?> seats</small></td>
             <td><span class="fleet-status-pill is-<?= htmlspecialchars($vehicleStatus, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($vehicleStatusLabel, ENT_QUOTES, 'UTF-8') ?></span></td>
             <td><span class="fleet-org-tag"><?= htmlspecialchars($organizationName, ENT_QUOTES, 'UTF-8') ?> <i class="fa-solid fa-circle-check" aria-label="Verified"></i></span></td>
-            <td><button type="button" class="fleet-manage-link fleet-open-management" data-vehicle-id="<?= $vehicleId ?>" data-vehicle-name="<?= htmlspecialchars(trim($vehicle['make'] . ' ' . $vehicle['model']), ENT_QUOTES, 'UTF-8') ?>" data-vehicle-rate="<?= htmlspecialchars((string) ($vehicle['daily_rate'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-vehicle-status="<?= htmlspecialchars($vehicle['status'], ENT_QUOTES, 'UTF-8') ?>" data-quote-required="<?= !empty($vehicle['quotation_required']) ? '1' : '0' ?>">Management</button></td>
+            <td><button type="button" class="fleet-manage-link fleet-open-management" data-vehicle-id="<?= $vehicleId ?>" data-vehicle-name="<?= htmlspecialchars(trim($vehicle['make'] . ' ' . $vehicle['model']), ENT_QUOTES, 'UTF-8') ?>" data-vehicle-rate="<?= htmlspecialchars((string) ($vehicle['daily_rate'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-vehicle-status="<?= htmlspecialchars($vehicle['status'], ENT_QUOTES, 'UTF-8') ?>" data-pickup-location="<?= htmlspecialchars((string) ($vehicle['pickup_location'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-pickup-lat="<?= htmlspecialchars((string) ($vehicle['pickup_lat'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-pickup-lng="<?= htmlspecialchars((string) ($vehicle['pickup_lng'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-quote-required="<?= !empty($vehicle['quotation_required']) ? '1' : '0' ?>">Management</button></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
@@ -259,8 +259,13 @@ require __DIR__ . '/backend/views/app-shell-start.php';
     <label for="vehicleCategory">Category</label><input id="vehicleCategory" maxlength="60" required placeholder="SUV, sedan, van…">
     <label for="vehicleSeats">Seats</label><input id="vehicleSeats" type="number" min="1" max="99" value="4" required>
     <label for="vehicleRate">Daily rate</label><input id="vehicleRate" type="number" min="0.01" max="10000000" step="0.01" required>
-    <label for="vehiclePickupLat">Pickup latitude <span>(optional)</span></label><input id="vehiclePickupLat" type="number" min="-90" max="90" step="any" placeholder="Use company default if blank">
-    <label for="vehiclePickupLng">Pickup longitude <span>(optional)</span></label><input id="vehiclePickupLng" type="number" min="-180" max="180" step="any" placeholder="Use company default if blank">
+    <label for="vehiclePickupLocation">Car pickup location <span>(required)</span></label>
+    <div class="fleet-pickup-location-field">
+      <input id="vehiclePickupLocation" type="search" data-location-autocomplete autocomplete="off" placeholder="Search for a pickup address or place" required>
+      <input id="vehiclePickupLat" name="end_lat" type="hidden">
+      <input id="vehiclePickupLng" name="end_lng" type="hidden">
+    </div>
+    <small class="fleet-pickup-help">Choose a suggested location so customers can find the pickup spot on the map.</small>
     <label class="fleet-check"><input type="checkbox" id="vehicleQuoteRequired">Request a quotation instead of showing the daily price</label>
     <label for="vehicleCurrency">Currency</label><input id="vehicleCurrency" maxlength="3" value="KES" required>
     <label for="vehicleRegistration">Registration number</label><input id="vehicleRegistration" maxlength="32" required>
@@ -310,6 +315,13 @@ require __DIR__ . '/backend/views/app-shell-start.php';
     <button class="groups-dialog-close" type="button" data-close-management aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
     <span class="explore-eyebrow">LISTING MANAGEMENT</span><h2 id="vehicleManagementTitle">Update vehicle</h2>
     <input type="hidden" id="managementVehicleId">
+    <label for="managementPickupLocation">Car pickup location <span>(required)</span></label>
+    <div class="fleet-pickup-location-field">
+      <input id="managementPickupLocation" type="search" data-location-autocomplete autocomplete="off" placeholder="Search for a pickup address or place" required>
+      <input id="managementPickupLat" name="end_lat" type="hidden">
+      <input id="managementPickupLng" name="end_lng" type="hidden">
+    </div>
+    <small class="fleet-pickup-help">Choose a suggested location to show its pickup flag on the customer map.</small>
     <label for="managementVehicleRate">Daily rate (KES)</label><input id="managementVehicleRate" type="number" min="0.01" max="10000000" step="0.01">
     <label class="fleet-check"><input type="checkbox" id="managementQuoteRequired">Request a quotation instead of showing the daily price</label>
     <label for="managementVehicleStatus">Availability</label><select id="managementVehicleStatus"><option value="available">Active listing</option><option value="unavailable">Unavailable</option><option value="maintenance">Maintenance</option></select>

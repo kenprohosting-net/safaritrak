@@ -17,7 +17,23 @@ if (strlen($query) < 3) {
     st_json_ok(['suggestions' => []]);
 }
 
+$photonParameters = http_build_query([
+    'q' => $query,
+    'limit' => 10,
+    'lang' => 'en',
+    'countrycode' => 'KE',
+]);
+$photonLayers = ['house', 'street', 'locality', 'district', 'city', 'county', 'state', 'country', 'other'];
+$photonParameters .= '&' . implode('&', array_map(
+    static fn(string $layer): string => 'layer=' . rawurlencode($layer),
+    $photonLayers
+));
+
 $providers = [
+    [
+        'name' => 'Photon',
+        'url' => 'https://photon.komoot.io/api/?' . $photonParameters,
+    ],
     [
         'name' => 'Open-Meteo',
         'url' => 'https://geocoding-api.open-meteo.com/v1/search?' . http_build_query([
@@ -25,14 +41,6 @@ $providers = [
             'count' => 7,
             'language' => 'en',
             'countryCode' => 'KE',
-        ]),
-    ],
-    [
-        'name' => 'Photon',
-        'url' => 'https://photon.komoot.io/api/?' . http_build_query([
-            'q' => $query,
-            'limit' => 7,
-            'lang' => 'en',
         ]),
     ],
 ];
@@ -73,36 +81,81 @@ foreach ($providers as $provider) {
             if ($provider['name'] === 'Open-Meteo') {
                 $latitude = $record['latitude'] ?? null;
                 $longitude = $record['longitude'] ?? null;
+                $name = $record['name'] ?? null;
                 $parts = [
                     $record['name'] ?? null,
                     $record['admin2'] ?? null,
                     $record['admin1'] ?? null,
                     $record['country'] ?? null,
                 ];
+                $category = 'area';
+                $type = 'Area';
             } else {
                 $coordinates = $record['geometry']['coordinates'] ?? null;
                 $properties = $record['properties'] ?? [];
                 $latitude = is_array($coordinates) ? ($coordinates[1] ?? null) : null;
                 $longitude = is_array($coordinates) ? ($coordinates[0] ?? null) : null;
+                $addressLine = implode(' ', array_filter([
+                    $properties['housenumber'] ?? null,
+                    $properties['street'] ?? null,
+                ], static fn($part): bool => is_string($part) && trim($part) !== ''));
+                $name = $properties['name'] ?? null;
+                if (!is_string($name) || trim($name) === '') {
+                    $name = $addressLine ?: ($properties['locality'] ?? $properties['city'] ?? null);
+                }
                 $parts = [
-                    $properties['name'] ?? null,
-                    $properties['city'] ?? $properties['locality'] ?? null,
+                    $name,
+                    $addressLine,
+                    $properties['neighbourhood'] ?? null,
+                    $properties['locality'] ?? null,
+                    $properties['suburb'] ?? null,
+                    $properties['district'] ?? null,
+                    $properties['city'] ?? null,
+                    $properties['county'] ?? null,
                     $properties['state'] ?? null,
+                    $properties['postcode'] ?? null,
                     $properties['country'] ?? null,
                 ];
+                $osmKey = (string) ($properties['osm_key'] ?? '');
+                $osmValue = (string) ($properties['osm_value'] ?? '');
+                $category = trim($osmKey . ' ' . $osmValue) ?: (string) ($properties['type'] ?? 'place');
+                $type = $osmValue ?: (string) ($properties['type'] ?? '');
+                $type = str_replace(['_', '-'], ' ', $type);
+                $type = $osmKey === 'building' && strtolower($type) === 'apartments'
+                    ? 'Apartment building'
+                    : ucwords($type);
             }
             if (!is_numeric($latitude) || !is_numeric($longitude)) {
                 continue;
             }
-            $parts = array_values(array_unique(array_filter(
-                $parts,
-                static fn($part): bool => is_string($part) && trim($part) !== ''
-            )));
+            $uniqueParts = [];
+            $seenParts = [];
+            foreach ($parts as $part) {
+                if (!is_string($part) || trim($part) === '') {
+                    continue;
+                }
+                $part = trim($part);
+                $normalizedPart = strtolower($part);
+                if (isset($seenParts[$normalizedPart])) {
+                    continue;
+                }
+                $seenParts[$normalizedPart] = true;
+                $uniqueParts[] = $part;
+            }
+            $parts = $uniqueParts;
             if (!$parts) {
                 continue;
             }
+            $name = is_string($name) && trim($name) !== '' ? trim($name) : $parts[0];
             $suggestions[] = [
                 'label' => implode(', ', $parts),
+                'name' => $name,
+                'detail' => implode(', ', array_values(array_filter(
+                    $parts,
+                    static fn(string $part): bool => strtolower($part) !== strtolower($name)
+                ))),
+                'type' => $type,
+                'category' => $category,
                 'lat' => (float) $latitude,
                 'lng' => (float) $longitude,
             ];

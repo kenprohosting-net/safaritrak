@@ -1,4 +1,8 @@
 <?php
+if (!empty($_GET['app_frame'])) {
+    return;
+}
+
 $activeNav = $activeNav ?? match (basename($_SERVER['SCRIPT_NAME'] ?? '')) {
     'my-journeys.php' => 'trips',
     'end-journey.php' => 'trips',

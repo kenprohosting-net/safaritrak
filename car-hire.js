@@ -53,6 +53,14 @@
     return `${vehicle.currency} ${Number(vehicle.daily_rate).toLocaleString()} / day`;
   }
 
+  function pickupLocationLabel(vehicle) {
+    const hasVehiclePickup = vehicle.pickup_lat !== null && vehicle.pickup_lat !== undefined && vehicle.pickup_lat !== ''
+      && vehicle.pickup_lng !== null && vehicle.pickup_lng !== undefined && vehicle.pickup_lng !== '';
+    return hasVehiclePickup
+      ? vehicle.pickup_location || 'Vehicle pickup location'
+      : vehicle.office_location || vehicle.town || 'Company pickup location';
+  }
+
   function vehicleFeature(vehicle) {
     const hasVehiclePickup = vehicle.pickup_lat !== null && vehicle.pickup_lat !== undefined && vehicle.pickup_lat !== ''
       && vehicle.pickup_lng !== null && vehicle.pickup_lng !== undefined && vehicle.pickup_lng !== '';
@@ -66,13 +74,14 @@
     const price = vehicle.quotation_required || vehicle.daily_rate === null
       ? 'Request a quote'
       : `${vehicle.currency} ${Number(vehicle.daily_rate).toLocaleString()}/day`;
+    const pickupLocation = pickupLocationLabel(vehicle);
     return {
       lat,
       lng,
       kind: 'rental',
       vehicleId: Number(vehicle.id),
-      label: price,
-      description: `${vehicle.make} ${vehicle.model} · ${vehicle.organization_name}`,
+      label: 'Pickup',
+      description: `${pickupLocation} · ${vehicle.make} ${vehicle.model} · ${vehicle.organization_name} · ${price}`,
     };
   }
 
@@ -137,6 +146,7 @@
       element('p', 'rental-provider', vehicle.organization_name),
       element('strong', 'rental-rate', vehicleRate(vehicle))
     );
+    previewContent.append(element('p', 'rental-pickup-location', `Pickup: ${pickupLocationLabel(vehicle)}`));
     const specs = element('div', 'rental-preview-specs');
     [
       vehicle.transmission ? `${vehicle.transmission[0].toLocaleUpperCase()}${vehicle.transmission.slice(1)}` : '',
@@ -163,7 +173,7 @@
     currentFeatures = vehicles.map(vehicleFeature).filter(Boolean);
     window.SafariTrakPageMap?.setFeatures(currentFeatures);
     mapStatus.textContent = currentFeatures.length
-      ? `${currentFeatures.length} price marker${currentFeatures.length === 1 ? '' : 's'} shown on the map. Select a marker or vehicle to preview details.`
+      ? `${currentFeatures.length} pickup location${currentFeatures.length === 1 ? '' : 's'} marked on the map. Select a flag or vehicle to preview details.`
       : 'Pickup coordinates are not available for these listings yet.';
 
     if (!vehicles.length) {
@@ -196,7 +206,12 @@
       );
       const verified = element('p', 'rental-verified-line');
       verified.append(element('span', 'rental-verified-icon', '✓'), element('span', '', `${vehicle.organization_name} · Verified Org`));
-      copy.append(verified);
+      const pickup = element('p', 'rental-pickup-location');
+      const pickupIcon = element('i');
+      pickupIcon.className = 'fa-solid fa-location-dot';
+      pickupIcon.setAttribute('aria-hidden', 'true');
+      pickup.append(pickupIcon, element('span', '', `Pickup: ${pickupLocationLabel(vehicle)}`));
+      copy.append(verified, pickup);
       const request = element('button', 'rental-primary-button', 'Request Booking');
       request.type = 'button';
       request.addEventListener('click', event => {

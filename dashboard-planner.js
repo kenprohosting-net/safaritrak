@@ -343,26 +343,34 @@
       setStatus('This browser does not support current location. Choose a starting point from the suggestions.', true);
       return;
     }
+    startUsesCurrentLocation = false;
+    clearRoute('Finding your current location…');
     currentLocationButton.disabled = true;
     currentLocationButton.textContent = 'Finding your location…';
-    navigator.geolocation.getCurrentPosition(position => {
+    navigator.geolocation.getCurrentPosition(async position => {
       const { latitude: lat, longitude: lng } = position.coords;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-        setStatus('Your browser returned invalid location coordinates. Try again or choose a place.', true);
+      try {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          throw new Error('Your browser returned invalid location coordinates.');
+        }
+        fields.startLabel.value = await window.SafariTrakLocationAutocomplete.reverseGeocode(lat, lng);
+        fields.startLat.value = String(lat);
+        fields.startLng.value = String(lng);
+        startUsesCurrentLocation = true;
+        result.hidden = true;
+        selectedAction = null;
+        journeyId = null;
+        refreshRoute();
+      } catch (error) {
+        fields.startLabel.value = '';
+        fields.startLat.value = '';
+        fields.startLng.value = '';
+        startUsesCurrentLocation = false;
+        clearRoute(`Could not identify your current location by name. Choose a starting point or try again. ${error.message || ''}`.trim());
+      } finally {
         currentLocationButton.disabled = false;
         currentLocationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>Use current location';
-        return;
       }
-      fields.startLabel.value = 'Current location';
-      fields.startLat.value = String(lat);
-      fields.startLng.value = String(lng);
-      startUsesCurrentLocation = true;
-      result.hidden = true;
-      selectedAction = null;
-      journeyId = null;
-      currentLocationButton.disabled = false;
-      currentLocationButton.innerHTML = '<i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>Use current location';
-      refreshRoute();
     }, error => {
       setStatus(error.code === error.PERMISSION_DENIED
         ? 'Location permission was denied. Allow location access in your browser, then try again.'

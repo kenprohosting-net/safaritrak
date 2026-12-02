@@ -124,6 +124,8 @@ if ($visibleMapJourneys) {
         }
     }
 }
+$journeyMapFeatures = $mapFeatures;
+$mapFeatures = [];
 
 ?>
 <!doctype html>
@@ -134,6 +136,9 @@ if ($visibleMapJourneys) {
 <title>SafariTrak | My Journeys</title>
 <link rel="stylesheet" href="dashboard.css?v=<?= hash_file('sha256', __DIR__ . '/dashboard.css') ?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<?php if (($_GET['app_frame'] ?? null) === '1'): ?>
+<script src="route-directions.js?v=<?= hash_file('sha256', __DIR__ . '/route-directions.js') ?>"></script>
+<?php endif; ?>
 <script>
   try {
     const savedTheme = localStorage.getItem('safaritrak-theme');
@@ -227,6 +232,7 @@ if ($visibleMapJourneys) {
 </div>
 
 <script type="application/json" id="journeyCarouselData"><?= json_encode($journeyCarouselItems, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
+<script type="application/json" id="journeyMapFeatureData"><?= json_encode($journeyMapFeatures, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
 <footer>&copy; <?= date('Y') ?> SafariTrak <span>Navigate. Track. Share. Connect. Stay Safe.</span></footer>
 </main>
 </div>

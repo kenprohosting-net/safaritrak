@@ -15,6 +15,7 @@ const categoryLabels = {
 let userLocation = null;
 let activeCategory = 'all';
 let currentPlaces = [];
+let savedPlaces = [];
 let selectedPlace = null;
 let customPlaceSelection = null;
 
@@ -44,7 +45,10 @@ async function loadSavedPlaces() {
     const response = await fetch('backend/api/places/saved.php', { credentials: 'same-origin', cache: 'no-store' });
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.message || 'Saved locations could not be loaded.');
-    if (!data.locations.length) {
+    if (!Array.isArray(data.locations)) throw new Error('Saved locations returned an invalid response.');
+    savedPlaces = data.locations;
+    updatePlacesMap();
+    if (!savedPlaces.length) {
       list.replaceChildren(emptyNotice('No saved locations yet. Add a place to use it in trip planning.'));
       return;
     }
@@ -134,6 +138,30 @@ function focusSavedPlace(location) {
   window.SafariTrakPageMap?.focusFeatures([feature]);
 }
 
+function savedPlaceMapFeatures(places = savedPlaces) {
+  return places
+    .filter(place => activeCategory === 'all' || place.category === activeCategory)
+    .map(place => ({
+      lat: Number(place.lat),
+      lng: Number(place.lng),
+      kind: place.category === 'home' || place.category === 'work' ? place.category : 'saved-place',
+      label: place.name,
+      description: [categoryLabels[place.category] || 'Saved place', place.address].filter(Boolean).join(' · '),
+    }));
+}
+
+function updatePlacesMap(extraFeatures = []) {
+  const nearbyFeatures = placeMapFeatures(currentPlaces.filter(place => (
+    activeCategory === 'all' || place.category === activeCategory
+  )));
+  const mapFeatures = [...savedPlaceMapFeatures(), ...nearbyFeatures, ...extraFeatures];
+  if (mapFeatures.length) {
+    window.SafariTrakPageMap?.focusFeatures(mapFeatures);
+  } else {
+    window.SafariTrakPageMap?.setFeatures([]);
+  }
+}
+
 async function deleteSavedPlace(id, row) {
   const feedback = document.getElementById('placeSaveStatus');
   try {
@@ -149,6 +177,8 @@ async function deleteSavedPlace(id, row) {
     if (!document.querySelector('#savedPlacesList .places-saved-card')) {
       document.getElementById('savedPlacesList').replaceChildren(emptyNotice('No saved locations yet. Add a place to use it in trip planning.'));
     }
+    savedPlaces = savedPlaces.filter(location => Number(location.id) !== Number(id));
+    updatePlacesMap();
     feedback.textContent = '';
   } catch (error) {
     feedback.textContent = error.message || 'Saved location could not be removed.';
@@ -170,7 +200,7 @@ function clearCustomPlaceSelection() {
   customPlaceSelection = null;
   document.getElementById('customPlaceSelectionStatus').textContent = 'Choose a search result or pick a point on the map.';
   window.SafariTrakPageMap?.clearSearchLocation();
-  window.SafariTrakPageMap?.setFeatures(placeMapFeatures(currentPlaces));
+  updatePlacesMap();
   updateCustomPlaceSaveButton();
 }
 
@@ -291,8 +321,7 @@ document.addEventListener('safaritrak:places-map-click', event => {
   document.getElementById('customPlaceSelectionStatus').textContent = `Map location selected: ${coordinates}`;
   document.getElementById('customPlaceFormStatus').textContent = '';
   window.SafariTrakPageMap?.clearSearchLocation();
-  window.SafariTrakPageMap?.focusFeatures([
-    ...placeMapFeatures(currentPlaces),
+  updatePlacesMap([
     { lat, lng, kind: 'saved-place', label: customPlaceName.value, description: categoryLabels[category] || 'Place' },
   ]);
   updateCustomPlaceSaveButton();
@@ -508,14 +537,14 @@ function renderPlaces(places) {
     list.replaceChildren(createNearbyEmpty('No nearby stops found. Try another town or category.'));
     setPlacesCount('No stops found');
     setSearchStatus('');
-    window.SafariTrakPageMap?.setFeatures([]);
+    updatePlacesMap();
     return;
   }
 
   setSearchStatus('');
   setPlacesCount(`${places.length} nearby ${places.length === 1 ? 'stop' : 'stops'}`);
   list.replaceChildren(...places.map(place => createPlaceCard(place)));
-  window.SafariTrakPageMap?.focusFeatures(placeMapFeatures(places));
+  updatePlacesMap();
 }
 
 async function performSearch(searchText) {
@@ -569,7 +598,7 @@ async function performSearch(searchText) {
     setPlacesCount('Nearby stops');
     document.getElementById('placesList').replaceChildren();
     currentPlaces = [];
-    window.SafariTrakPageMap?.setFeatures([]);
+    updatePlacesMap();
   }
 }
 
@@ -600,6 +629,7 @@ document.querySelectorAll('#placeTabs .places-category').forEach(tab => {
   tab.addEventListener('click', () => {
     activeCategory = tab.getAttribute('data-category');
     updateCategoryButtons();
+    updatePlacesMap();
     performSearch(document.getElementById('placeSearch').value.trim());
   });
 });
@@ -610,9 +640,7 @@ document.getElementById('placesSearchForm')?.addEventListener('submit', event =>
 });
 
 document.addEventListener('safaritrak-map-ready', () => {
-  if (currentPlaces.length) {
-    window.SafariTrakPageMap?.focusFeatures(placeMapFeatures(currentPlaces));
-  }
+  updatePlacesMap();
   if (userLocation) {
     window.SafariTrakPageMap?.setUserLocation(userLocation.lat, userLocation.lng, 12);
   }

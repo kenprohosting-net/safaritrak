@@ -2,6 +2,7 @@ const dashboardMapElement = document.getElementById('dashboardMapCanvas') || doc
 const dashboardMapStatus = document.getElementById('dashboardMapStatus');
 const dashboardMapConfig = document.getElementById('safariDashboardMapConfig');
 const dashboardReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const savedMapView = window.SafariTrakMapView?.read() || null;
 const dashboardMapState = {
   map: null,
   route: [],
@@ -9,7 +10,7 @@ const dashboardMapState = {
   plannedRouteRenderScheduled: false,
   publicJourney: null,
   markers: new Map(),
-  projection: 'flat',
+  projection: savedMapView?.projection === 'globe' ? 'globe' : 'flat',
   userCentered: false,
   locationPending: false,
   locationError: null,
@@ -703,10 +704,10 @@ function initDashboardMap() {
     dashboardMapState.map = new maplibregl.Map({
       container: dashboardMapElement,
       style: dashboardStyleUrl(),
-      center: [36.817223, -1.286389],
-      zoom: 15,
-      bearing: 0,
-      pitch: 0,
+      center: savedMapView ? [savedMapView.lng, savedMapView.lat] : [36.817223, -1.286389],
+      zoom: savedMapView ? savedMapView.zoom : 15,
+      bearing: savedMapView ? savedMapView.bearing : 0,
+      pitch: savedMapView ? savedMapView.pitch : 0,
       projection: { type: 'mercator' },
       attributionControl: false,
       scrollZoom: false,
@@ -763,7 +764,7 @@ function initDashboardMap() {
       if (dashboardMapConfig?.dataset.tripId) requests.push(refreshDashboardJourney());
       const results = await Promise.allSettled(requests);
       reportDashboardRefresh(results, Boolean(dashboardMapConfig?.dataset.tripId));
-      locateOnDashboardMap();
+      locateOnDashboardMap(!savedMapView);
       if (!dashboardMapState.refreshTimer) {
         dashboardMapState.refreshTimer = window.setInterval(() => {
           Promise.allSettled([

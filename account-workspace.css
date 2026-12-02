@@ -405,7 +405,7 @@ body:has(.app--account-workspace) .account-edit-modal :is(input:not([type="check
     }
 }
 
-body .app.app--map-layout.app--workspace.app--account-workspace > main > .account-workspace-content {
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace > main > .account-workspace-content {
     display: grid !important;
     grid-template-columns: minmax(320px, .92fr) minmax(0, 1.08fr);
     grid-template-rows: minmax(0, 1fr);
@@ -416,8 +416,8 @@ body .app.app--map-layout.app--workspace.app--account-workspace > main > .accoun
     overflow: hidden !important;
 }
 
-html body .app.app--account-workspace .account-profile-card,
-html body .app.app--account-workspace .account-settings-grid {
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-profile-card,
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-grid {
     width: 100% !important;
     height: 100% !important;
     min-width: 0;
@@ -435,12 +435,12 @@ html body .app.app--account-workspace .account-settings-grid {
     pointer-events: auto;
 }
 
-html body .app.app--account-workspace .account-profile-card {
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-profile-card {
     display: grid;
     align-content: center;
 }
 
-html body .app.app--account-workspace .account-settings-grid {
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-self: stretch;
     align-content: center;
@@ -448,17 +448,17 @@ html body .app.app--account-workspace .account-settings-grid {
     padding: 24px !important;
 }
 
-html body .app.app--account-workspace .account-profile-card,
-html body .app.app--account-workspace .account-settings-grid,
-html body .app.app--account-workspace .account-profile-stats,
-html body .app.app--account-workspace .account-settings-column > :is(.card, .panel, [class$="-panel"], [class$="-card"]) {
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-profile-card,
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-grid,
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-profile-stats,
+html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-column > :is(.card, .panel, [class$="-panel"], [class$="-card"]) {
     background: var(--app-glass-surface) !important;
     backdrop-filter: var(--glass-surface-blur) !important;
     -webkit-backdrop-filter: var(--glass-surface-blur) !important;
 }
 
 @media (max-width: 900px) {
-    body .app.app--map-layout.app--workspace.app--account-workspace > main > .account-workspace-content {
+    html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace > main > .account-workspace-content {
         position: fixed !important;
         inset: 112px 8px 8px !important;
         width: auto !important;
@@ -472,14 +472,14 @@ html body .app.app--account-workspace .account-settings-column > :is(.card, .pan
         overflow-y: auto !important;
     }
 
-    html body .app.app--account-workspace .account-profile-card,
-    html body .app.app--account-workspace .account-settings-grid {
+    html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-profile-card,
+    html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-grid {
         height: auto !important;
         min-height: auto;
         overflow: visible !important;
     }
 
-    html body .app.app--account-workspace .account-settings-grid {
+    html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace .account-settings-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         padding: 20px !important;
     }

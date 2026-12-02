@@ -11,7 +11,7 @@ Tokens live in `theme.css` and apply to the PHP shell and map:
 | Token | Dark | Light | Use |
 | --- | --- | --- | --- |
 | `--bg-app` | `#050817` | `#EDF4FA` | Page canvas |
-| `--bg-panel` | `rgba(16, 21, 45, 0.4)` | `rgba(151, 196, 221, 0.4)` | Shared translucent glass for cards, drawers, dialogs |
+| `--bg-panel` | `rgba(11, 17, 36, 0.86)` | `rgba(241, 248, 252, 0.86)` | Translucent glass for cards, drawers, dialogs |
 | `--bg-input` | `#10152D` | `#F2F8FC` | Inputs and controls |
 | `--accent-primary` | `#00D9FF` | `#007C95` | Primary actions and focus |
 | `--accent-secondary` | `#FF24C8` | `#8B35C9` | Magenta/violet secondary accent |
@@ -56,8 +56,12 @@ The shared map uses CARTO's Protomaps vector tiles with OpenStreetMap features. 
 - Never communicate tracking, SOS status, or stale data by colour alone.
 - Location sharing must clearly identify recipients, scope, and a revocation path.
 - The 2D map remains the default. Any future 3D view is optional and must not hide accessible list/detail alternatives.
-- On mobile route views, keep the current route segment close and prominent; users can pan or zoom out to inspect the destination.
-- Floating panels use map-tinted, 40%-opaque glass with an 8px backdrop blur; interactive controls use a stronger 12px blur and palette-accented secondary surfaces. Borders and text remain theme-aware. Respect reduced-transparency preferences with solid surfaces.
+- Keep the map visually continuous during same-origin navigation: retain the current camera while incoming panels animate and their map data loads, then refit only after the panels settle. Do not discard late-arriving map features before their first fit. Honor reduced-motion preferences.
+- Persistent page changes use a subtle PowerPoint-style push: the outgoing section moves left as the incoming page slides in from the right, with a short panel fade stagger. The map stays fixed behind both layers. Keep inner panel entrances opacity-only; transforms or filters on wrappers can re-anchor fixed-position controls.
+- The authenticated entry point `app.php` owns the persistent map and global navigation. Existing PHP sections load in its same-origin frame so their authorization and page behavior stay intact; route map interactions through the page bridge rather than creating another visible map.
+- On mobile route views, keep the route origin low-left and follow its initial bearing; scale zoom with route length so short trips stay close and long trips show a wider area. Users can pan or zoom out to inspect the destination.
+- My Trips keeps route-history geometry separate from map features, so only the selected trip's route and endpoints appear. Current-location trip origins are reverse-geocoded to a place name before saving; generic “Current location” labels are rejected.
+- Standard floating panels use translucent theme-aware glass with a 16px backdrop blur; panels inside the persistent map shell use an 18px blur so map detail does not compete with content. Interactive controls use a 12px blur and palette-accented secondary surfaces. Respect reduced-transparency preferences with solid surfaces.
 - Test both themes at narrow/mobile and desktop sizes; reduced-motion and keyboard-only navigation are part of acceptance.
 
 ## Reference image inventory

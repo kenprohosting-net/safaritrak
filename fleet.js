@@ -13,6 +13,9 @@
     const dailyRate = document.getElementById('managementVehicleRate');
     document.getElementById('managementVehicleId').value = button.dataset.vehicleId;
     document.getElementById('vehicleManagementTitle').textContent = `Manage ${button.dataset.vehicleName}`;
+    document.getElementById('managementPickupLocation').value = button.dataset.pickupLocation || '';
+    document.getElementById('managementPickupLat').value = button.dataset.pickupLat || '';
+    document.getElementById('managementPickupLng').value = button.dataset.pickupLng || '';
     dailyRate.value = button.dataset.vehicleRate;
     document.getElementById('managementVehicleStatus').value = button.dataset.vehicleStatus;
     quoteRequired.checked = button.dataset.quoteRequired === '1';
@@ -73,6 +76,14 @@
     const form = event.currentTarget;
     const button = form.querySelector('[type="submit"]');
     const status = document.getElementById('addVehicleStatus');
+    const pickupLocation = document.getElementById('vehiclePickupLocation');
+    if (!pickupLocation.value.trim()
+      || !document.getElementById('vehiclePickupLat').value
+      || !document.getElementById('vehiclePickupLng').value) {
+      status.textContent = 'Choose a pickup location from the suggestions before publishing this vehicle.';
+      pickupLocation.focus();
+      return;
+    }
     button.disabled = true;
     status.textContent = 'Publishing vehicle…';
     try {
@@ -89,6 +100,7 @@
         currency: document.getElementById('vehicleCurrency').value.trim(),
         registration_number: document.getElementById('vehicleRegistration').value.trim(),
         description: document.getElementById('vehicleDescription').value.trim(),
+        pickup_location: pickupLocation.value.trim(),
         transmission: document.getElementById('vehicleTransmission').value,
         fuel_type: document.getElementById('vehicleFuel').value,
         air_conditioning: document.getElementById('vehicleAirConditioning').checked,
@@ -131,6 +143,14 @@
     const button = event.currentTarget.querySelector('[type="submit"]');
     const quoteRequired = document.getElementById('managementQuoteRequired').checked;
     const feedback = document.getElementById('vehicleManagementStatus');
+    const pickupLocation = document.getElementById('managementPickupLocation');
+    if (!pickupLocation.value.trim()
+      || !document.getElementById('managementPickupLat').value
+      || !document.getElementById('managementPickupLng').value) {
+      feedback.textContent = 'Choose a pickup location from the suggestions before saving this listing.';
+      pickupLocation.focus();
+      return;
+    }
     button.disabled = true;
     feedback.textContent = 'Saving listing changes…';
     try {
@@ -139,6 +159,9 @@
         daily_rate: document.getElementById('managementVehicleRate').value,
         quotation_required: quoteRequired,
         status: document.getElementById('managementVehicleStatus').value,
+        pickup_location: pickupLocation.value.trim(),
+        pickup_lat: document.getElementById('managementPickupLat').value,
+        pickup_lng: document.getElementById('managementPickupLng').value,
       });
       location.reload();
     } catch (error) {

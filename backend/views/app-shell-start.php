@@ -6,12 +6,19 @@ $pageEyebrow = $pageEyebrow ?? 'YOUR JOURNEY. SAFER TOGETHER.';
 $activeNav = $activeNav ?? 'dashboard';
 $loadLeaflet = $loadLeaflet ?? false;
 $loadMapLibre = $loadMapLibre ?? false;
+$loadNotifications = $loadNotifications ?? true;
 $isExploreDashboard = $isExploreDashboard ?? false;
 $isRentalWorkspace = $isRentalWorkspace ?? false;
+$isPersistentAppShell = $isPersistentAppShell ?? false;
+$isPersistentAppFrame = $isPersistentAppFrame ?? (($_GET['app_frame'] ?? null) === '1');
+if (!$isPersistentAppShell && !$isPersistentAppFrame) {
+    $routePath = basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'index.php'));
+    $routeQuery = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    $route = $routePath . ($routeQuery !== '' ? '?' . $routeQuery : '');
+    header('Location: app.php?' . http_build_query(['route' => $route]));
+    exit;
+}
 $showAppMapBackground = $showAppMapBackground ?? !$isExploreDashboard;
-require_once __DIR__ . '/../config/env.php';
-$googleMapsApiKey = trim(getenv('SAFARITRAK_GOOGLE_MAPS_API_KEY') ?: '');
-$googleMapId = trim(getenv('SAFARITRAK_GOOGLE_MAP_ID') ?: '');
 ?>
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -19,12 +26,6 @@ $googleMapId = trim(getenv('SAFARITRAK_GOOGLE_MAP_ID') ?: '');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#060b16">
-  <?php if ($isExploreDashboard && $googleMapsApiKey !== ''): ?>
-    <meta name="google-maps-api-key" content="<?= htmlspecialchars($googleMapsApiKey, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-    <?php if ($googleMapId !== ''): ?>
-      <meta name="google-map-id" content="<?= htmlspecialchars($googleMapId, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-    <?php endif; ?>
-  <?php endif; ?>
   <title><?= htmlspecialchars($pageTitle) ?> | SafariTrak</title>
   <link rel="stylesheet" href="dashboard.css?v=<?= hash_file('sha256', __DIR__ . '/../../dashboard.css') ?>">
   <?php if ($isRentalWorkspace): ?>
@@ -35,9 +36,8 @@ $googleMapId = trim(getenv('SAFARITRAK_GOOGLE_MAP_ID') ?: '');
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
     <script src="map-style.js?v=<?= hash_file('sha256', __DIR__ . '/../../map-style.js') ?>"></script>
     <script src="route-directions.js?v=<?= hash_file('sha256', __DIR__ . '/../../route-directions.js') ?>"></script>
-    <?php if ($isExploreDashboard): ?>
-      <script src="google-maps-loader.js?v=<?= hash_file('sha256', __DIR__ . '/../../google-maps-loader.js') ?>"></script>
-    <?php endif; ?>
+  <?php elseif ($isPersistentAppFrame): ?>
+    <script src="route-directions.js?v=<?= hash_file('sha256', __DIR__ . '/../../route-directions.js') ?>"></script>
   <?php endif; ?>
   <?php if ($loadLeaflet): ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -58,7 +58,7 @@ $googleMapId = trim(getenv('SAFARITRAK_GOOGLE_MAP_ID') ?: '');
 <?php if (!$isExploreDashboard): ?>
   <?php require __DIR__ . '/app-map-background.php'; ?>
 <?php endif; ?>
-<div class="app app--map-layout<?= $isExploreDashboard ? ' app--explore' : '' ?><?= !empty($isGroupsDashboard) ? ' app--groups app--workspace' : '' ?><?= $isRentalWorkspace ? ' app--workspace app--rental-workspace' : '' ?><?= !empty($isCarHireMarketplace) ? ' app--car-hire' : '' ?><?= !empty($isFleetDashboard) ? ' app--fleet-dashboard' : '' ?>">
+<div class="app app--map-layout<?= $isPersistentAppShell ? ' app--persistent-shell' : '' ?><?= $isExploreDashboard ? ' app--explore' : '' ?><?= !empty($isGroupsDashboard) ? ' app--groups app--workspace' : '' ?><?= $isRentalWorkspace ? ' app--workspace app--rental-workspace' : '' ?><?= !empty($isCarHireMarketplace) ? ' app--car-hire' : '' ?><?= !empty($isFleetDashboard) ? ' app--fleet-dashboard' : '' ?>">
   <?php require __DIR__ . '/app-navigation.php'; ?>
 
   <main>
@@ -70,15 +70,6 @@ $googleMapId = trim(getenv('SAFARITRAK_GOOGLE_MAP_ID') ?: '');
       <?php else: ?>
         <div class="header-title"><label><?= htmlspecialchars($pageEyebrow) ?></label><h1><?= htmlspecialchars($pageHeading) ?></h1></div>
       <?php endif; ?>
-      <div class="head-actions">
-        <div class="notif-wrap">
-          <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications"><i class="fa-regular fa-bell"></i><span class="notif-dot" id="notifDot"></span></button>
-          <div class="notif-dropdown" id="notifDropdown">
-            <div class="notif-dropdown-head"><b>Notifications</b><a href="notifications.php">View all</a></div>
-            <div class="notif-list" id="notifDropdownList"><p class="notif-empty">Loading...</p></div>
-          </div>
-        </div>
-      </div>
     </header>
     <?php if ($isExploreDashboard): ?>
       <div class="app-search-row">

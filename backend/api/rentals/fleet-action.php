@@ -52,6 +52,7 @@ if ($action === 'add_vehicle') {
     $registration = strtoupper(trim(st_input_string($input, 'registration_number')));
     $year = (int) ($input['year'] ?? 0);
     $seats = (int) ($input['seats'] ?? 0);
+    $pickupLocation = trim(st_input_string($input, 'pickup_location'));
     $pickupLat = isset($input['pickup_lat']) && $input['pickup_lat'] !== '' ? filter_var($input['pickup_lat'], FILTER_VALIDATE_FLOAT) : null;
     $pickupLng = isset($input['pickup_lng']) && $input['pickup_lng'] !== '' ? filter_var($input['pickup_lng'], FILTER_VALIDATE_FLOAT) : null;
     $quotationRequired = filter_var($input['quotation_required'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -65,12 +66,13 @@ if ($action === 'add_vehicle') {
         || !preg_match('/^[A-Z0-9 -]{2,32}$/', $registration)
         || $seats < 1 || $seats > 99 || ($rate !== null && ($rate === false || $rate <= 0 || $rate > 10000000))
         || ($rate === null && !$quotationRequired)
-        || (($pickupLat === null) !== ($pickupLng === null))
+        || $pickupLocation === '' || mb_strlen($pickupLocation) > 500
+        || $pickupLat === null || $pickupLng === null
         || $pickupLat === false || $pickupLng === false
         || ($pickupLat !== null && ($pickupLat < -90 || $pickupLat > 90 || $pickupLng < -180 || $pickupLng > 180))
         || !preg_match('/^[A-Z]{3}$/', $currency) || mb_strlen($description) > 500
         || ($year !== 0 && ($year < 1900 || $year > ((int) date('Y') + 1)))) {
-        st_json_error('Check the vehicle details, registration, seats, rate, and currency.', 422);
+        st_json_error('Check the vehicle details and choose a pickup location from the suggestions.', 422);
     }
     $transmission = st_input_string($input, 'transmission');
     $fuelType = st_input_string($input, 'fuel_type');
@@ -151,11 +153,12 @@ if ($action === 'add_vehicle') {
     try {
         $db->prepare(
             'INSERT INTO rental_vehicles
-             (organization_id, make, model, year, category, seats, daily_rate, currency, registration_number, description, pickup_lat, pickup_lng)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             (organization_id, make, model, year, category, seats, daily_rate, currency, registration_number, description, pickup_location, pickup_lat, pickup_lng)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([
             (int) $org['organization_id'], $make, $model, $year ?: null, $category, $seats,
-            $rate, $currency, $registration, $description === '' ? null : $description, $pickupLat, $pickupLng,
+            $rate, $currency, $registration, $description === '' ? null : $description,
+            $pickupLocation, $pickupLat, $pickupLng,
         ]);
         $vehicleId = (int) $db->lastInsertId();
         $columns = array_keys($vehicleDetails);
@@ -281,20 +284,30 @@ if ($action === 'vehicle_status') {
 if ($action === 'update_vehicle') {
     $vehicleId = (int) ($input['vehicle_id'] ?? 0);
     $status = st_input_string($input, 'status');
+    $pickupLocation = trim(st_input_string($input, 'pickup_location'));
+    $pickupLat = isset($input['pickup_lat']) && $input['pickup_lat'] !== '' ? filter_var($input['pickup_lat'], FILTER_VALIDATE_FLOAT) : null;
+    $pickupLng = isset($input['pickup_lng']) && $input['pickup_lng'] !== '' ? filter_var($input['pickup_lng'], FILTER_VALIDATE_FLOAT) : null;
     $quotationRequired = filter_var($input['quotation_required'] ?? false, FILTER_VALIDATE_BOOLEAN);
     $dailyRate = $quotationRequired && ($input['daily_rate'] ?? '') === ''
         ? null
         : filter_var($input['daily_rate'] ?? null, FILTER_VALIDATE_FLOAT);
     if ($vehicleId < 1 || !in_array($status, ['available', 'unavailable', 'maintenance'], true)
         || ($dailyRate !== null && ($dailyRate === false || $dailyRate <= 0 || $dailyRate > 10000000))
-        || ($dailyRate === null && !$quotationRequired)) {
-        st_json_error('Check the vehicle price and availability fields.', 422);
+        || ($dailyRate === null && !$quotationRequired)
+        || $pickupLocation === '' || mb_strlen($pickupLocation) > 500
+        || (!is_float($pickupLat) && !is_int($pickupLat))
+        || (!is_float($pickupLng) && !is_int($pickupLng))
+        || $pickupLat < -90 || $pickupLat > 90 || $pickupLng < -180 || $pickupLng > 180) {
+        st_json_error('Choose a pickup location from the map suggestions and check the vehicle price and availability.', 422);
     }
     $update = $db->prepare(
-        'UPDATE rental_vehicles SET daily_rate = ?, status = ?
+        'UPDATE rental_vehicles SET daily_rate = ?, status = ?, pickup_location = ?, pickup_lat = ?, pickup_lng = ?
          WHERE id = ? AND organization_id = ?'
     );
-    $update->execute([$dailyRate, $status, $vehicleId, (int) $org['organization_id']]);
+    $update->execute([
+        $dailyRate, $status, $pickupLocation, $pickupLat, $pickupLng,
+        $vehicleId, (int) $org['organization_id'],
+    ]);
     $exists = $db->prepare('SELECT 1 FROM rental_vehicles WHERE id = ? AND organization_id = ?');
     $exists->execute([$vehicleId, (int) $org['organization_id']]);
     if (!$exists->fetchColumn()) {

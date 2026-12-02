@@ -31,7 +31,7 @@
           <option value="school">School or learning institution</option>
           <option value="car_hire">Car hire service</option>
         </select>
-        <i class="fa-solid fa-layer-group input-icon"></i>
+        <i class="fa-solid fa-chevron-down input-icon" aria-hidden="true"></i>
       </div>
       <p class="account-type-hint">New organizations are reviewed before traveler data or fleet tools become available.</p>
 

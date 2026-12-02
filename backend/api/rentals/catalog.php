@@ -10,7 +10,7 @@ $userId = st_require_login();
 $db = safaritrak_db();
 $vehiclesStmt = $db->query(
     'SELECT v.id, v.organization_id, v.make, v.model, v.year, v.category, v.seats,
-            v.pickup_lat, v.pickup_lng,
+    v.pickup_location, v.pickup_lat, v.pickup_lng,
             v.daily_rate, v.currency, v.description, o.name AS organization_name,
             d.transmission, d.fuel_type, d.air_conditioning, d.luggage_capacity,
             d.weekly_rate, d.monthly_rate, d.chauffeur_rate, d.self_drive_rate,

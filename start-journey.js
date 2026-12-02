@@ -9,23 +9,36 @@ document.getElementById('useMyLocationBtn')?.addEventListener('click', () => {
 
   btn.disabled = true;
   btn.textContent = 'Getting your location...';
+  routeRequest?.abort();
+  routePreviewAvailable = false;
+  window.SafariTrakPageMap?.setFeatures([]);
+  document.getElementById('routePreviewStatus').textContent = 'Finding the name of your current location…';
 
   navigator.geolocation.getCurrentPosition(
     async (position) => {
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
-
-      document.getElementById('startLat').value = lat;
-      document.getElementById('startLng').value = lng;
-      if (startPoint && !startPoint.value.trim()) startPoint.value = `Current location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
-      startPoint?.dispatchEvent(new CustomEvent('safaritrak-location-selected', {
-        bubbles: true,
-        detail: { lat, lng, label: startPoint.value },
-      }));
-      refreshRoutePreview();
-
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-check"></i> Location added';
+      try {
+        const label = await window.SafariTrakLocationAutocomplete.reverseGeocode(lat, lng);
+        document.getElementById('startLat').value = String(lat);
+        document.getElementById('startLng').value = String(lng);
+        startPoint.value = label;
+        startPoint.dispatchEvent(new CustomEvent('safaritrak-location-selected', {
+          bubbles: true,
+          detail: { lat, lng, label },
+        }));
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Location added';
+      } catch (error) {
+        document.getElementById('startLat').value = '';
+        document.getElementById('startLng').value = '';
+        startPoint.value = '';
+        refreshRoutePreview();
+        document.getElementById('routePreviewStatus').textContent =
+          `Could not identify your current location by name. Choose a starting point or try again. ${error.message || ''}`.trim();
+        btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> Use my current location';
+      } finally {
+        btn.disabled = false;
+      }
     },
     () => {
       alert('Please allow SafariTrak to access your location.');

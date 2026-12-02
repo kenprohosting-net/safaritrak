@@ -1227,10 +1227,10 @@ body:has(.app--fleet-dashboard) .app-map-controls {
     .app--car-hire .rental-marketplace-panel {
         top: auto;
         right: 8px;
-        bottom: 8px;
+        bottom: calc(62px + env(safe-area-inset-bottom) + 8px);
         left: 8px;
         height: min(62dvh, 560px);
-        max-height: calc(100dvh - 68px);
+        max-height: calc(100dvh - 130px - env(safe-area-inset-bottom));
         padding: 10px;
         border-radius: 17px;
     }
@@ -1521,4 +1521,28 @@ html[data-theme] body .app.app--rental-workspace > #sidebar {
     background: var(--app-glass-surface) !important;
     backdrop-filter: var(--glass-surface-blur) !important;
     -webkit-backdrop-filter: var(--glass-surface-blur) !important;
+}
+
+html[data-theme] body .app.app--rental-workspace :is(
+    .rental-marketplace-panel,
+    .rental-preview,
+    .fleet-dashboard-card,
+    .fleet-kpi-card,
+    .fleet-activity-sidebar,
+    .fleet-rail
+) {
+    box-shadow: var(--glass-shadow), 0 0 18px color-mix(in srgb, var(--accent-cyan) 6%, transparent) !important;
+    backdrop-filter: blur(7px) saturate(108%) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(108%) !important;
+}
+
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--car-hire .rental-marketplace-panel,
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--car-hire .rental-preview,
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--fleet-dashboard .fleet-rail,
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--fleet-dashboard .fleet-dashboard-card,
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--fleet-dashboard .fleet-kpi-card,
+html[data-theme] body .app.app--map-layout.app--rental-workspace.app--fleet-dashboard .fleet-activity-sidebar {
+    box-shadow: var(--glass-shadow), 0 0 16px rgba(0, 217, 255, .06) !important;
+    backdrop-filter: blur(7px) saturate(108%) !important;
+    -webkit-backdrop-filter: blur(7px) saturate(108%) !important;
 }

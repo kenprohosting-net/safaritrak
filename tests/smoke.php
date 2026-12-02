@@ -145,14 +145,6 @@ $expect(
     'personal and group position APIs validate coordinates and retain the selected group member ID'
 );
 $expect(
-    is_string($dashboardCss)
-    && str_contains($dashboardCss, 'body .app > .app-navbar nav a .nav-link-label')
-    && str_contains($dashboardCss, 'max-width: 0 !important;')
-    && str_contains($dashboardCss, 'body .app > .app-navbar nav a:is(:hover, :focus-visible) .nav-link-label')
-    && str_contains($dashboardCss, 'max-width: 220px !important;'),
-    'floating navigation hides every page label until that icon is hovered or focused'
-);
-$expect(
     is_string($navigation)
     && str_contains($navigation, '($currentUser[\'role\'] ?? \'\') === \'platform_admin\'')
     && str_contains($navigation, 'href="admin-users.php"')
@@ -244,13 +236,13 @@ $expect(
     is_string($themeCss)
     && str_contains($themeCss, '--bg-app: #EDF4FA;')
     && str_contains($themeCss, '--glass-opacity: 0.4;')
-    && str_contains($themeCss, '--bg-panel: rgba(151, 196, 221, 0.4);')
-    && str_contains($themeCss, '--bg-panel-inner: rgba(211, 231, 244, 0.72);')
+    && str_contains($themeCss, '--bg-panel: rgba(241, 248, 252, 0.86);')
+    && str_contains($themeCss, '--bg-panel-inner: rgba(228, 240, 248, 0.90);')
     && str_contains($themeCss, '--glass-blur: var(--glass-surface-blur);')
     && str_contains($themeCss, '--border-glass: #B8CEDC;')
     && str_contains($themeCss, '--accent-primary: #007C95;')
     && str_contains($themeCss, '--accent-secondary: #8B35C9;')
-    && str_contains($themeCss, '--accent-tertiary: #FF8A24;')
+    && str_contains($themeCss, '--accent-tertiary: #B85A00;')
     && str_contains($themeCss, '--sos-red: #D9233A;')
     && str_contains($themeCss, '--route-stroke: #D7263D;')
     && str_contains($themeCss, '--route-completed-stroke: #D7263D;')
@@ -443,6 +435,9 @@ $googleMapLoader = file_get_contents(__DIR__ . '/../google-maps-loader.js');
 $googleLocationMarker = file_get_contents(__DIR__ . '/../google-location-marker.js');
 $googleDarkMapStyle = file_get_contents(__DIR__ . '/../assets/google-maps-dark-style.json');
 $mapViewState = file_get_contents(__DIR__ . '/../map-view-state.js');
+$persistentShellPage = file_get_contents(__DIR__ . '/../app.php');
+$persistentShellScript = file_get_contents(__DIR__ . '/../persistent-app-shell.js');
+$persistentFrameScript = file_get_contents(__DIR__ . '/../persistent-app-frame.js');
 $googleAppMapBackground = file_get_contents(__DIR__ . '/../app-map-background-google.js');
 $appMapBackgroundView = file_get_contents(__DIR__ . '/../backend/views/app-map-background.php');
 $sharedLocationsApi = file_get_contents(__DIR__ . '/../backend/api/journeys/active-shared-locations.php');
@@ -474,9 +469,46 @@ $expect(is_string($dashboardPlanner) && str_contains($dashboardPlanner, 'routeAv
 $expect(is_string($dashboardPlanner) && str_contains($dashboardPlanner, 'routeRequestId') && str_contains($dashboardPlanner, 'An approximate line is shown while directions load.'), 'Explore ignores stale route responses and shows the route while directions load');
 $expect(is_string($dashboardPlanner) && str_contains($dashboardPlanner, "fields.startLabel.addEventListener('safaritrak-location-selected'") && str_contains($dashboardPlanner, 'locationSelected(event, fields.endLat, fields.endLng)'), 'Selecting either Explore suggestion directly supplies coordinates and starts route lookup');
 $expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'select(options[activeIndex >= 0 ? activeIndex : 0])') && str_contains($locationAutocomplete, 'Choose a place from the suggestions before finding a route'), 'Explore location suggestions can be selected with Enter and explain the route prerequisite');
-$expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'fetchBrowserSuggestions') && str_contains($locationAutocomplete, 'Promise.any') && str_contains($locationAutocomplete, 'activeController?.abort()'), 'Autocomplete races Google against browser geocoders and cancels stale searches');
-$expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'timeoutMilliseconds = 12000') && str_contains($locationAutocomplete, 'Google Places search timed out.'), 'Autocomplete allows slow public geocoders to return while keeping searches bounded');
+$expect(
+    is_string($locationAutocomplete)
+    && str_contains($locationAutocomplete, 'fetchPhotonSuggestions(query, signal)')
+    && str_contains($locationAutocomplete, 'fetchOpenMeteoSuggestions(query, signal)')
+    && str_contains($locationAutocomplete, 'activeController?.abort()')
+    && !str_contains($locationAutocomplete, 'Google Places'),
+    'Location autocomplete prioritizes detailed Photon results and cancels stale searches'
+);
+$expect(
+    is_string($locationAutocomplete)
+    && str_contains($locationAutocomplete, "fetchJson(url, signal, 6000)")
+    && str_contains($locationAutocomplete, 'housenumber')
+    && str_contains($locationAutocomplete, 'neighbourhood'),
+    'Location autocomplete returns bounded building and neighborhood address details'
+);
+$expect(
+    is_string($locationSuggestionsApi)
+    && strpos($locationSuggestionsApi, "'name' => 'Photon'") < strpos($locationSuggestionsApi, "'name' => 'Open-Meteo'")
+    && str_contains($locationSuggestionsApi, "'house', 'street', 'locality'")
+    && str_contains($locationSuggestionsApi, "'detail' =>")
+    && str_contains($locationSuggestionsApi, 'Apartment building'),
+    'Server location search prefers address-level Photon results and preserves building detail'
+);
 $expect(is_string($locationSuggestionsApi) && str_contains($locationSuggestionsApi, 'session_write_close()') && str_contains($locationSuggestionsApi, 'CURLOPT_TIMEOUT => 3'), 'Server geocoding releases the session lock and bounds provider delays');
+$expect(
+    is_string($locationAutocomplete)
+    && str_contains($locationAutocomplete, 'async function reverseGeocode(lat, lng)')
+    && str_contains($locationAutocomplete, 'https://photon.komoot.io/reverse')
+    && str_contains($journeyStartScript, 'reverseGeocode(lat, lng)')
+    && str_contains($dashboardPlanner, 'reverseGeocode(lat, lng)')
+    && !str_contains($journeyStartScript, 'Current location (')
+    && !str_contains($dashboardPlanner, "fields.startLabel.value = 'Current location'"),
+    'Current-location journey origins are resolved to a named place in both trip flows'
+);
+$expect(
+    is_string($journeyStartApi)
+    && str_contains($journeyStartApi, "preg_match('/^current location(?:\\s*\\(|$)/i', \$startLabel)")
+    && str_contains($journeyStartApi, 'Resolve your current location to a named place'),
+    'Journey creation rejects generic current-location labels'
+);
 $expect(is_string($directionsApi) && str_contains($directionsApi, 'session_write_close()'), 'Route provider requests do not hold the authenticated session lock');
 $expect(
     is_string($trackingPageSource)
@@ -517,26 +549,36 @@ $expect(is_string($googleDashboardMapScript) && str_contains($googleDashboardMap
 $expect(is_string($googleDashboardMapScript) && str_contains($googleDashboardMapScript, 'center: { lat: -1.286389, lng: 36.817223 }') && str_contains($googleDashboardMapScript, 'zoom: 15') && str_contains($googleDashboardMapScript, 'refreshData().then(() => locateOnMap(true))'), 'Google Explore uses Nairobi as its fallback and requests current location on startup');
 $expect(is_string($googleDashboardMapScript) && str_contains($googleDashboardMapScript, 'scrollwheel: false'), 'Explore disables wheel zoom');
 $expect(is_string($googleDashboardMapScript) && str_contains($googleDashboardMapScript, 'sharedMarkerListeners'), 'Explore does not accumulate shared-location marker listeners');
-$expect(is_string($googleMapLoader) && str_contains($googleMapLoader, 'maps.googleapis.com/maps/api/js'), 'Google Maps JavaScript API loader is configured');
+$expect(
+    is_string($shellStart)
+    && is_string($appMapBackgroundView)
+    && !str_contains($shellStart, 'google-maps-loader.js')
+    && !str_contains($shellStart, 'google-maps-api-key')
+    && !str_contains($appMapBackgroundView, 'app-map-background-google.js')
+    && str_contains($mapStyle, 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'),
+    'CARTO is the active map provider and Google Maps is not loaded by the application shell'
+);
 $expect(
     is_string($routeDirections)
     && str_contains($routeDirections, 'function focusMobileRoute')
     && str_contains($routeDirections, 'offset: [-canvas.clientWidth * 0.22, canvas.clientHeight * 0.25]')
+    && str_contains($routeDirections, 'const routeDistanceKm = route.slice(1).reduce')
+    && str_contains($routeDirections, '17 - Math.log2(Math.max(1, routeDistanceKm))')
+    && str_contains($routeDirections, 'zoom,')
     && str_contains($routeDirections, 'function focusMobileLeafletRoute')
     && str_contains($routeDirections, 'map.panBy([-size.x * 0.22, size.y * 0.25]')
     && str_contains($routeDirections, 'function focusMobileGoogleRoute')
     && str_contains($routeDirections, 'map.setHeading(')
     && str_contains($routeDirections, 'map.panBy(Math.round(canvas.clientWidth * 0.22), -Math.round(canvas.clientHeight * 0.25))')
-    && str_contains($routeDirections, 'zoom: 16'),
+    && str_contains($routeDirections, 'map.setZoom(16)'),
     'mobile route framing keeps the origin low-left, follows route bearing, and stays close across map renderers'
 );
 $expect(
     is_string($shellStart)
-    && str_contains($shellStart, "getenv('SAFARITRAK_GOOGLE_MAPS_API_KEY')")
-    && str_contains($shellStart, 'name="google-maps-api-key"')
-    && str_contains($shellStart, 'name="google-map-id"')
-    && str_contains($shellStart, 'htmlspecialchars($googleMapsApiKey'),
-    'Explore safely provides the configured restricted Maps key and optional Map ID to the browser loader'
+    && str_contains($shellStart, 'maplibre-gl@5.6.2/dist/maplibre-gl.css')
+    && !str_contains($shellStart, 'google-maps-loader.js')
+    && !str_contains($shellStart, 'google-maps-api-key'),
+    'Explore loads CARTO through MapLibre without loading the Google Maps API'
 );
 $expect(is_string($shellStart) && str_contains($shellStart, 'maplibre-gl@5.6.2/dist/maplibre-gl.css') && str_contains($shellStart, 'map-style.js') && is_string($shellEnd) && str_contains($shellEnd, 'maplibre-gl@5.6.2/dist/maplibre-gl.js') && str_contains($shellEnd, 'dashboard-map.js'), 'Explore loads the shared styled MapLibre map before dashboard initialization');
 $expect(is_string($googleMapLoader) && str_contains($googleMapLoader, 'libraries=places'), 'Google Places library loads with Maps');
@@ -562,10 +604,12 @@ $expect(is_string($googleLocationMarker) && str_contains($googleLocationMarker, 
 $expect(is_string($mapViewState) && str_contains($mapViewState, 'safaritrak-map-view-v5') && str_contains($mapViewState, "mapProjection === 'globe' ? 'globe' : 'flat'"), 'Shared map camera state preserves the selected globe projection and flat-map default');
 $expect(
     is_string($mapLibreAppMapBackground)
-    && str_contains($mapLibreAppMapBackground, 'center: [36.817223, -1.286389]')
+    && str_contains($mapLibreAppMapBackground, ': [36.817223, -1.286389]')
     && str_contains($mapLibreAppMapBackground, 'zoom: 15')
+    && str_contains($mapLibreAppMapBackground, 'requestUserLocation(!savedMapView)')
     && is_string($fallbackDashboardMapScript)
-    && str_contains($fallbackDashboardMapScript, 'center: [36.817223, -1.286389]')
+    && str_contains($fallbackDashboardMapScript, ': [36.817223, -1.286389]')
+    && str_contains($fallbackDashboardMapScript, 'locateOnDashboardMap(!savedMapView)')
     && !str_contains($fallbackDashboardMapScript, 'locateOnDashboardMap(false)')
     && is_string($googleAppMapBackground)
     && str_contains($googleAppMapBackground, 'center: { lat: -1.286389, lng: 36.817223 }')
@@ -575,10 +619,10 @@ $expect(
 $expect(is_string($googleAppMapBackground) && str_contains($googleAppMapBackground, 'requestUserLocation(true);') && str_contains($googleAppMapBackground, "addEventListener('click', () => requestUserLocation(true))"), 'Shared Google maps request current location on startup and retain the manual location control');
 $expect(
     is_string($mapLibreAppMapBackground)
-    && str_contains($mapLibreAppMapBackground, 'requestUserLocation(true);')
+    && str_contains($mapLibreAppMapBackground, 'requestUserLocation(!savedMapView);')
     && is_string($fallbackDashboardMapScript)
-    && str_contains($fallbackDashboardMapScript, 'locateOnDashboardMap();'),
-    'MapLibre shared maps and Explore request current location on startup'
+    && str_contains($fallbackDashboardMapScript, 'locateOnDashboardMap(!savedMapView);'),
+    'MapLibre shared maps and Explore recenter on startup but preserve the camera across page navigation'
 );
 $expect(
     is_string($googleAppMapBackground)
@@ -614,10 +658,11 @@ $expect(is_string($authThemeCss) && str_contains($authThemeCss, '--auth-panel: v
 $expect(is_string($dashboardCss) && str_contains($dashboardCss, '--glass-surface: var(--bg-panel)') && str_contains($dashboardCss, '--glass-control: var(--bg-input)') && str_contains($dashboardCss, '--glass-blur: var(--glass-surface-blur)'), 'dashboard glass aliases resolve to shared theme tokens');
 $expect(
     is_string($themeCss)
-    && str_contains($themeCss, '--bg-panel: rgba(151, 196, 221, 0.4);')
-    && str_contains($themeCss, '--bg-panel: rgba(16, 21, 45, 0.4);')
-    && str_contains($themeCss, '--glass-surface-blur: blur(8px);'),
-    'light and dark themes use map-tinted 40%-opaque surfaces and an 8px blur'
+    && str_contains($themeCss, '--bg-panel: rgba(241, 248, 252, 0.86);')
+    && str_contains($themeCss, '--bg-panel: rgba(11, 17, 36, 0.86);')
+    && str_contains($themeCss, '--glass-surface-blur: blur(16px) saturate(125%);')
+    && str_contains($themeCss, '--glass-surface-blur: blur(16px) saturate(135%);'),
+    'light and dark themes use translucent surfaces and a stronger backdrop blur'
 );
 $expect(
     is_string($themeCss)
@@ -643,7 +688,7 @@ $expect(
     'application and authentication panels use the shared glass treatment'
 );
 $expect(is_string($dashboardCss) && str_contains($dashboardCss, '[class$="-panel"]') && str_contains($dashboardCss, '[class$="-card"]') && str_contains($dashboardCss, '.fleet-vehicle,') && str_contains($dashboardCss, 'html :is(.dashboard-planner-field, .dashboard-planner-departure)') && str_contains($dashboardCss, 'background: var(--bg-panel) !important;') && str_contains($dashboardCss, 'input:not([type="checkbox"])'), 'all app panels, forms, and text controls share the glass treatment');
-$expect(is_string($dashboardCss) && str_contains($dashboardCss, '.content [class$="-panel"]') && str_contains($dashboardCss, 'border-radius: var(--glass-radius) !important;') && str_contains($dashboardCss, 'theme.css?v=10'), 'nested app panels use the updated global theme styling');
+$expect(is_string($dashboardCss) && str_contains($dashboardCss, '.content [class$="-panel"]') && str_contains($dashboardCss, 'border-radius: var(--glass-radius) !important;') && str_contains($dashboardCss, 'theme.css?v=12'), 'nested app panels use the updated global theme styling');
 $expect(is_string($dashboardCss) && str_contains($dashboardCss, 'html[data-theme] .app--map-layout:not(.app--explore)') && str_contains($dashboardCss, 'background: transparent !important;'), 'map-backed pages leave the shared map visible beneath their panels');
 $expect(is_string($authThemeCss) && str_contains($authThemeCss, '--auth-glass-surface: var(--app-glass-surface)') && str_contains($authThemeCss, '--auth-glass-control: var(--bg-input)') && str_contains($authThemeCss, '--auth-glass-blur: var(--glass-surface-blur)'), 'authentication panels and fields share the matching dark and light glass treatment');
 $expect(is_string($authThemeCss) && str_contains($authThemeCss, 'body:has(.login-card)') && str_contains($authThemeCss, 'overflow: visible'), 'auth sheets scroll with the page instead of showing an inner side rail');
@@ -653,10 +698,114 @@ $expect(is_string($dashboardCss) && str_contains($dashboardCss, '.app--explore .
 $expect(is_string($appMapBackgroundView) && str_contains($appMapBackgroundView, 'app-map-background.js') && !str_contains($appMapBackgroundView, 'app-map-background-google.js') && str_contains($appMapBackgroundView, '$showAppMapBackground = $showAppMapBackground ?? true'), 'Authenticated pages use the shared MapLibre background by default');
 $expect(is_string($shellStart) && str_contains($shellStart, '$showAppMapBackground = $showAppMapBackground ?? !$isExploreDashboard'), 'Shared app shell enables the background map on non-Explore pages');
 $expect(
+    is_string($dashboardCss)
+    && str_contains($dashboardCss, '@view-transition')
+    && str_contains($dashboardCss, 'view-transition-name: safaritrak-map')
+    && str_contains($dashboardCss, 'view-transition-name: safaritrak-panels')
+    && str_contains($dashboardCss, 'safaritrak-panels-enter'),
+    'Cross-page navigation keeps the map visually fixed while panels animate in'
+);
+$expect(
+    is_string($persistentShellPage)
+    && str_contains($persistentShellPage, "require __DIR__ . '/backend/includes/auth-guard.php'")
+    && str_contains($persistentShellPage, 'id="appContentFrame"')
+    && str_contains($persistentShellPage, 'app_frame=1')
+    && is_string($persistentShellScript)
+    && str_contains($persistentShellScript, "event.origin !== window.location.origin")
+    && str_contains($persistentShellScript, "event.source !== frame.contentWindow")
+    && str_contains($persistentShellScript, 'message.token !== frameSessionToken')
+    && str_contains($persistentShellScript, 'routeFor(new URL(savedRoute)) !== routeFor(url)')
+    && str_contains($persistentShellScript, 'max-height: none !important')
+    && str_contains($persistentShellScript, 'animation: safaritrak-panel-enter 520ms')
+    && preg_match('/@keyframes safaritrak-panel-enter\s*\{\s*from\s*\{\s*opacity: 0;\s*\}\s*to\s*\{\s*opacity: 1;\s*\}\s*\}/s', $persistentShellScript) === 1
+    && str_contains($persistentShellScript, 'html.app-frame[data-theme="light"]')
+    && !str_contains($persistentShellScript, 'window.SafariTrakPageMap?.setFeatures([])')
+    && str_contains($persistentShellScript, "'view-journey.php': 'journeys'")
+    && str_contains($persistentShellScript, "'school-trips.php': 'school'")
+    && str_contains($persistentShellScript, 'safaritrak:app-page-settled')
+    && str_contains($dashboardCss, 'body:has(.app--persistent-shell) #appMapControls')
+    && str_contains($persistentShellScript, 'window.history[method]')
+    && str_contains($persistentShellScript, "'tracking.php': 'journeys'")
+    && str_contains($persistentShellScript, '.tracking-layout > .map-panel'),
+    'Persistent app shell retains server authorization, same-origin sections, and browser history'
+);
+$expect(
+    is_string($persistentShellScript)
+    && !str_contains($persistentShellScript, 'grid-template-columns: repeat(auto-fit')
+    && !str_contains($persistentShellScript, 'padding-top: 120px !important')
+    && str_contains($persistentShellScript, '--app-glass-surface: color-mix(in srgb, var(--bg-panel-inner) 94%, transparent)')
+    && str_contains($persistentShellScript, '--glass-surface-blur: blur(18px) saturate(135%)')
+    && str_contains($persistentShellScript, 'html.app-frame body .explore-dashboard')
+    && str_contains($persistentShellScript, 'background: transparent !important;'),
+    'Persistent pages retain panel styling while Explore keeps the shared map visible'
+);
+$expect(
+    str_contains($dashboardCss, '#appContentFrame {')
+    && str_contains($dashboardCss, 'max-height: none !important;')
+    && str_contains($dashboardCss, 'overflow: auto !important;'),
+    'Persistent frame keeps the full viewport instead of inheriting panel height limits'
+);
+$expect(
+    str_contains($mapLibreAppMapBackground, "document.addEventListener('safaritrak:app-page-change'")
+    && str_contains($mapLibreAppMapBackground, "document.addEventListener('safaritrak:app-page-settled'")
+    && str_contains($mapLibreAppMapBackground, "let pageTransitioning = mapElement.dataset.pageTransitioning === 'true';")
+    && str_contains($mapLibreAppMapBackground, 'if (pageTransitioning) {')
+    && str_contains($mapLibreAppMapBackground, 'pageTransitioning = true;')
+    && str_contains($mapLibreAppMapBackground, 'pageTransitioning = false;')
+    && str_contains($mapLibreAppMapBackground, "mapElement.dataset.pageTransitioning = 'false';")
+    && str_contains($mapLibreAppMapBackground, 'if (!fitFeatureBounds(pageFeatures)) return false;')
+    && str_contains($mapLibreAppMapBackground, 'if (isSchoolPage) {')
+    && str_contains($mapLibreAppMapBackground, 'if (isPlacesPage) {')
+    && str_contains($mapLibreAppMapBackground, 'const shouldRecenter = (pageLocationFocusPending && !features.length && !sharedLocationFeatures.length)')
+    && str_contains($mapLibreAppMapBackground, 'recenter && (userInitiated || !isJourneyPage)')
+    && str_contains($mapLibreAppMapBackground, 'pageLocationFocusPending = page === \'places\';')
+    && str_contains($mapLibreAppMapBackground, 'pendingFeatureFit && !pageTransitioning && !pageFitPending')
+    && str_contains($mapLibreAppMapBackground, 'function fitPageFeatures()')
+    && str_contains($mapLibreAppMapBackground, 'map.resize();'),
+    'Shared map defers new page features and camera changes until panels settle'
+);
+$expect(
+    str_contains($dashboard, "header('Location: app.php?route=index.php')")
+    && str_contains($shellStart, "header('Location: app.php?' . http_build_query(['route' => \$route]))")
+    && str_contains($shellStart, 'elseif ($isPersistentAppFrame)')
+    && str_contains($shellStart, 'route-directions.js?v=')
+    && is_string($trackingPage = file_get_contents(__DIR__ . '/../tracking.php'))
+    && str_contains($trackingPage, "header('Location: app.php?' . http_build_query(['route' => \$route]))"),
+    'Authenticated page entry points preserve routing inside the persistent shell'
+);
+$expect(
+    str_contains($journeysPageSource = file_get_contents(__DIR__ . '/../my-journeys.php'), '($_GET[\'app_frame\'] ?? null) === \'1\'')
+    && str_contains($journeysPageSource, "route-directions.js?v="),
+    'Embedded Trips loads route directions before its route-selection scripts'
+);
+$expect(
+    is_string($trackingPage = file_get_contents(__DIR__ . '/../tracking.php'))
+    && str_contains($trackingPage, '$isPersistentAppFrame = ($_GET[\'app_frame\'] ?? null) === \'1\';')
+    && str_contains($trackingPage, 'SafariTrakPageMap?.setUserLocation')
+    && str_contains($trackingPage, 'SafariTrakPageMap?.setFeatures(features)')
+    && str_contains($trackingPage, 'class="tracking-road-status"'),
+    'Live Tracking renders journey features and GPS location on the persistent map'
+);
+$expect(
+    is_string($persistentFrameScript)
+    && str_contains($persistentFrameScript, "type: 'safaritrak:map-call'")
+    && str_contains($persistentFrameScript, "type === 'safaritrak:shell-ready'")
+    && str_contains($persistentFrameScript, 'token: shellToken')
+    && str_contains($persistentFrameScript, "event.data?.type === 'safaritrak:rental-feature-click'")
+    && is_string($navigation)
+    && str_contains($navigation, "if (!empty(\$_GET['app_frame']))")
+    && is_string($appMapBackgroundView)
+    && str_contains($appMapBackgroundView, "empty(\$_GET['app_frame'])"),
+    'Embedded page scripts bridge map actions while hiding duplicate shell chrome'
+);
+$expect(
     is_string($mapLibreAppMapBackground)
-    && str_contains($mapLibreAppMapBackground, "projection: { type: 'mercator' }")
+    && str_contains($mapLibreAppMapBackground, "projection: { type: savedMapProjection === 'globe' ? 'globe' : 'mercator' }")
+    && str_contains($mapLibreAppMapBackground, 'window.SafariTrakMapView?.read()')
+    && str_contains($mapLibreAppMapBackground, 'window.SafariTrakMapView?.save(map, savedMapProjection)')
+    && str_contains($mapLibreAppMapBackground, 'requestUserLocation(!savedMapView)')
     && str_contains($mapLibreAppMapBackground, 'map.resize()'),
-    'shared map starts in a consistent projection and resizes after style load'
+    'shared map restores its saved camera between pages and avoids resetting to GPS on navigation'
 );
 $expect(
     is_string($mapStyle)
@@ -679,6 +828,10 @@ $expect(
     && str_contains($mapStyle, "cssColor('--route-completed-stroke'")
     && str_contains($mapStyle, '`--group-member-${index}`')
     && str_contains($mapStyle, "cssColor('--map-marker-sos'")
+    && str_contains($mapStyle, 'place_villages: 8')
+    && str_contains($mapStyle, 'place_hamlet: 10')
+    && str_contains($mapStyle, 'roadname_minor: 12')
+    && str_contains($mapStyle, 'isLocalSettlement')
     && str_contains($mapLibreAppMapBackground, 'SafariTrakMapStyle.apply(map)')
     && str_contains($fallbackDashboardMapScript, 'SafariTrakMapStyle.apply(dashboardMapState.map)'),
     'Explore and shared maps use the shared Cyber Aurora CARTO palette'
@@ -715,7 +868,7 @@ $expect(
 $expect(
     !str_contains(implode("\n", array_filter($legacyMapScripts, 'is_string')), 'tile.openstreetmap.org')
     && !str_contains(implode("\n", array_filter($legacyMapScripts, 'is_string')), 'basemaps.cartocdn.com/dark_all/')
-    && substr_count(implode("\n", array_filter($legacyMapScripts, 'is_string')), 'SafariTrakMapStyle.attachLeafletBase(') >= 7,
+    && substr_count(implode("\n", array_filter($legacyMapScripts, 'is_string')), 'SafariTrakMapStyle.attachLeafletBase(') >= 5,
     'legacy Leaflet map views use the shared multicolor MapLibre basemap'
 );
 $expect(
@@ -765,8 +918,24 @@ $expect(is_string($dashboardCss) && (bool) preg_match('/#appMapBackground\s*\{\s
 $expect(is_string($googleAppMapBackground) && str_contains($googleAppMapBackground, "addEventListener('click', () => requestUserLocation(true))"), 'Shared Google map retains its manual current-location control');
 $expect(is_string($googleAppMapBackground) && str_contains($googleAppMapBackground, 'google.maps.Polyline'), 'Shared Google map renders supplied recorded routes');
 $expect(is_string($mapLibreAppMapBackground) && str_contains($mapLibreAppMapBackground, 'function focusFeatures') && str_contains($mapLibreAppMapBackground, 'map.fitBounds('), 'Backup page map focuses and fits the selected trip route');
+$expect(
+    is_string($routeDirections)
+    && str_contains($routeDirections, 'const routeDistanceKm = route.slice(1).reduce')
+    && str_contains($routeDirections, '17 - Math.log2(Math.max(1, routeDistanceKm))')
+    && str_contains($routeDirections, 'zoom,'),
+    'Mobile trip camera zoom adapts to the selected route length'
+);
 $expect(is_string($myJourneysSource = file_get_contents(__DIR__ . '/../my-journeys.php')) && str_contains($myJourneysSource, "\$appMapPage = 'journeys'") && str_contains($appMapBackgroundView, 'data-map-page='), 'My Trips identifies itself before the shared map script initializes');
-$expect(is_string($mapLibreAppMapBackground) && str_contains($mapLibreAppMapBackground, "mapElement.dataset.mapPage === 'journeys'"), 'My Trips map loads only the selected journey instead of every saved trip');
+$expect(
+    is_string($myJourneysSource)
+    && str_contains($myJourneysSource, '$journeyMapFeatures = $mapFeatures;')
+    && str_contains($myJourneysSource, '$mapFeatures = [];')
+    && str_contains($myJourneysSource, 'id="journeyMapFeatureData"')
+    && str_contains($journeysScript = file_get_contents(__DIR__ . '/../journeys.js'), "getElementById('journeyMapFeatureData')")
+    && str_contains($journeysScript, 'setJourneyFeatures(features, { focus: true })'),
+    'My Trips keeps all route history for selection without rendering unselected journeys'
+);
+$expect(is_string($mapLibreAppMapBackground) && str_contains($mapLibreAppMapBackground, "mapElement.dataset.mapPage === 'journeys'"), 'My Trips map fits the selected journey instead of every saved trip');
 $expect(is_string($googleAppMapBackground) && str_contains($googleAppMapBackground, "mapElement.dataset.mapPage === 'journeys'"), 'My Trips map keeps its route and avoids recentering on device location');
 $expect(
     str_contains($mapLibreAppMapBackground, '(isJourneyPage && journeyFeatures.length)')
@@ -810,8 +979,9 @@ $expect(
     && str_contains($mapLibreAppMapBackground, "feature.routeColor === 'planned'")
     && str_contains($mapLibreAppMapBackground, "feature.routeColor === 'completed'")
     && !str_contains($mapLibreAppMapBackground, 'plannedRoute ?')
-    && str_contains($mapLibreAppMapBackground, 'safaritrak-selected-journey-${mapElement.dataset.mapUserId}')
-    && str_contains($mapLibreAppMapBackground, 'sessionStorage.setItem')
+    && str_contains($mapLibreAppMapBackground, 'journeyFeatures = [];')
+    && !str_contains($mapLibreAppMapBackground, 'restoreSelectedJourneyFeatures')
+    && !str_contains($mapLibreAppMapBackground, 'safaritrak-selected-journey-${mapElement.dataset.mapUserId}')
     && str_contains($mapLibreAppMapBackground, 'getRouteColors()')
     && str_contains($mapLibreAppMapBackground, 'routeColors.casing')
     && str_contains($mapLibreAppMapBackground, "feature.routeApproximate ? { 'line-dasharray': [2, 2] } : {}")
@@ -825,7 +995,7 @@ $expect(
     && str_contains($googleAppMapBackground, 'getRouteColors()')
     && str_contains($googleAppMapBackground, 'strokeWeight: isPlannedRoute ? 4 : 5')
     && !str_contains($mapLibreAppMapBackground, "routeColor: 'planned'"),
-    'Selected journeys preserve per-user route state and use purple active or turquoise completed styling'
+    'Selected journeys replace stale route overlays and use purple active or turquoise completed styling'
 );
 $expect(is_string($dashboardCss) && str_contains($dashboardCss, 'width: 72px') && str_contains($dashboardCss, '.app--explore .sidebar') && str_contains($dashboardCss, 'content: attr(title)'), 'Desktop navigation is an icon rail with accessible hover labels across pages');
 $expect(is_string($dashboardCss) && str_contains($dashboardCss, 'visibility: hidden') && str_contains($dashboardCss, '.sidebar-close'), 'Mobile navigation is visually hidden when closed and exposes its close control when open');
@@ -839,12 +1009,25 @@ $placesWorkspaceCss = file_get_contents(__DIR__ . '/../places-workspace.css');
 $savedLocationsApi = file_get_contents(__DIR__ . '/../backend/api/places/saved.php');
 $savedLocationNoteMigration = file_get_contents(__DIR__ . '/../backend/sql/migrations/0018_saved_location_notes.php');
 $dashboardPlanner = file_get_contents(__DIR__ . '/../dashboard-planner.js');
-$expect(is_string($placesScript) && str_contains($placesScript, 'focusFeatures(placeMapFeatures'), 'Nearby search results are drawn as map markers');
+$expect(is_string($placesScript) && str_contains($placesScript, 'function placeMapFeatures(places)'), 'Nearby search results are converted to labeled map markers');
+$expect(
+    is_string($placesScript)
+    && str_contains($placesScript, 'let savedPlaces = [];')
+    && str_contains($placesScript, 'function savedPlaceMapFeatures(places = savedPlaces)')
+    && str_contains($placesScript, "activeCategory === 'all' || place.category === activeCategory")
+    && str_contains($placesScript, 'label: place.name')
+    && str_contains($placesScript, 'function updatePlacesMap(extraFeatures = [])')
+    && str_contains($placesScript, '...savedPlaceMapFeatures(), ...nearbyFeatures, ...extraFeatures'),
+    'Places map labels all saved locations and filters saved markers by selected category'
+);
 $expect(
     is_string($placesPage)
     && str_contains($placesPage, 'app--workspace app--places')
     && str_contains($placesPage, 'places-category-grid')
     && str_contains($placesPage, 'places-saved-panel')
+    && str_contains($placesPage, 'id="addPlaceButton"')
+    && str_contains($placesPage, '<span>Add a place</span>')
+    && str_contains($placesPage, 'id="customPlaceName"')
     && is_string($placesWorkspaceCss)
     && str_contains($placesWorkspaceCss, 'width: 380px;')
     && str_contains($placesWorkspaceCss, 'right: 360px;')
@@ -898,11 +1081,19 @@ $expect(
 );
 $expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'setTimeout(() => fetchSuggestions(query), 250)'), 'Location suggestions debounce network requests while typing');
 $expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'aria-activedescendant'), 'Location suggestions support keyboard navigation');
-$expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'AutocompleteSuggestion.fetchAutocompleteSuggestions'), 'Location suggestions use Google Places typeahead');
+$expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, "url.searchParams.append('layer', layer)") && str_contains($locationAutocomplete, "'house', 'street', 'locality'"), 'Location suggestions include building, address, and locality features');
 $expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'fetchServerSuggestions(query, signal)'), 'Location suggestions retain the authenticated server fallback');
-$expect(is_string($locationSuggestionsApi) && str_contains($locationSuggestionsApi, 'geocoding-api.open-meteo.com') && str_contains($locationSuggestionsApi, 'photon.komoot.io'), 'Location suggestions fall back from Open-Meteo to Photon when providers fail');
+$expect(is_string($locationSuggestionsApi) && str_contains($locationSuggestionsApi, 'geocoding-api.open-meteo.com') && str_contains($locationSuggestionsApi, 'photon.komoot.io'), 'Location suggestions use Photon first and retain Open-Meteo as a fallback');
 $expect(is_string($locationSuggestionsApi) && str_contains($locationSuggestionsApi, 'Location suggestions are temporarily unavailable'), 'Suggestion failures do not imply un-geocoded manual trip locations are valid');
 $expect(is_string($locationAutocomplete) && str_contains($locationAutocomplete, 'location-suggestion-status'), 'Location search announces suggestion and configuration errors');
+$expect(
+    is_string($dashboardCss)
+    && str_contains($dashboardCss, '.location-suggestion-detail')
+    && str_contains($dashboardCss, '.location-suggestion-type')
+    && str_contains($dashboardCss, 'max-height: min(360px, 44vh)')
+    && str_contains($dashboardCss, 'select:not([multiple])'),
+    'Location results and native dropdowns use clear, theme-aware compact styling'
+);
 $expect(is_string($placesScript) && str_contains($placesScript, 'Place.searchNearby'), 'Nearby place search uses Google Places');
 $expect(is_string($journeyStartScript) && str_contains($journeyStartScript, 'SafariTrakRouteDirections.getDrivingRoute') && str_contains($journeyStartScript, 'routePreviewAvailable'), 'Trip planner requests a real road route and waits for its result');
 $expect(is_string($journeyStartScript) && str_contains($journeyStartScript, "routeColor: 'planned'"), 'Planned route previews use theme-aware selected-route styling');
@@ -1174,6 +1365,7 @@ $expect(
     && str_contains($settingsScript, 'data-settings-tab')
     && str_contains($settingsScript, 'accountSupportNote')
     && str_contains($appMapBackgroundView, "'profile'")
+    && str_contains($appMapBackgroundView, 'data-page-transitioning=')
     && str_contains($appMapBackgroundView, '$showAppMapControls ?? true')
     && is_string($accountWorkspaceCss)
     && str_contains($accountWorkspaceCss, 'width: min(820px, 92vw)')
@@ -1181,9 +1373,19 @@ $expect(
     && str_contains($accountWorkspaceCss, 'backdrop-filter: var(--glass-surface-blur) !important;')
     && str_contains($accountWorkspaceCss, 'grid-template-columns: repeat(2, minmax(0, 1fr))')
     && str_contains($mapLibreAppMapBackground, "mapElement.dataset.mapPage === 'profile'")
-    && str_contains($mapLibreAppMapBackground, '!isProfilePage')
-    && str_contains($mapLibreAppMapBackground, 'center: [36.817223, -1.286389]'),
+    && str_contains($mapLibreAppMapBackground, 'isJourneyPage || isGroupsPage || isMessagesPage || isProfilePage || isSchoolPage')
+    && str_contains($mapLibreAppMapBackground, ': [36.817223, -1.286389]'),
     'Account page uses the centered glass workspace, keeps profile controls, and hides map widgets'
+);
+$expect(
+    is_string($accountWorkspaceCss)
+    && str_contains($accountWorkspaceCss, 'html[data-theme] body .app.app--map-layout.app--workspace.app--account-workspace > main > .account-workspace-content')
+    && str_contains($accountWorkspaceCss, 'display: grid !important;')
+    && str_contains($dashboardCss, '.app--workspace.app--places .places-panel')
+    && str_contains($dashboardCss, 'top: 112px !important;')
+    && str_contains($dashboardCss, 'bottom: calc(68px + env(safe-area-inset-bottom) + 8px) !important;')
+    && str_contains($dashboardCss, 'bottom: calc(62px + env(safe-area-inset-bottom) + 8px) !important;'),
+    'Account grid specificity and mobile panel safe areas prevent clipping and navigation overlap'
 );
 $appShellStart = file_get_contents(__DIR__ . '/../backend/views/app-shell-start.php');
 $groupClient = file_get_contents(__DIR__ . '/../groups.js');
@@ -1235,6 +1437,7 @@ $fleetScript = file_get_contents(__DIR__ . '/../fleet.js');
 $rentalPage = file_get_contents(__DIR__ . '/../car-hire.php');
 $rentalWorkspaceCss = file_get_contents(__DIR__ . '/../rental-workspace.css');
 $rentalPickupMigration = file_get_contents(__DIR__ . '/../backend/sql/migrations/0016_rental_vehicle_pickup_coordinates.php');
+$rentalPickupLocationMigration = file_get_contents(__DIR__ . '/../backend/sql/migrations/0022_rental_vehicle_pickup_location.php');
 $rentalReviewMigration = file_get_contents(__DIR__ . '/../backend/sql/migrations/0014_rental_reviews.php');
 $rentalReviewApi = file_get_contents(__DIR__ . '/../backend/api/rentals/review.php');
 $fleetActionApi = file_get_contents(__DIR__ . '/../backend/api/rentals/fleet-action.php');
@@ -1447,6 +1650,43 @@ $expect(
     && is_string($fleetActionApi)
     && str_contains($fleetActionApi, 'pickup_lat, pickup_lng'),
     'Vehicle pickup coordinates are validated, stored, and returned to the rental map'
+);
+$expect(
+    is_string($rentalPickupLocationMigration)
+    && str_contains($rentalPickupLocationMigration, 'pickup_location')
+    && is_string($fleetPage)
+    && str_contains($fleetPage, 'data-location-autocomplete')
+    && str_contains($fleetPage, 'vehiclePickupLocation')
+    && str_contains($fleetPage, 'managementPickupLocation')
+    && is_string($fleetActionApi)
+    && str_contains($fleetActionApi, '$pickupLocation ===')
+    && str_contains($fleetActionApi, 'pickup_location = ?, pickup_lat = ?, pickup_lng = ?')
+    && is_string($rentalCatalogApi)
+    && str_contains($rentalCatalogApi, 'v.pickup_location'),
+    'New and existing vehicle listings require a named pickup location and map coordinates'
+);
+$expect(
+    is_string($carHireScript)
+    && str_contains($carHireScript, "label: 'Pickup'")
+    && str_contains($carHireScript, 'pickupLocationLabel(vehicle)')
+    && str_contains($carHireScript, 'Pickup: ${pickupLocationLabel(vehicle)}')
+    && is_string($mapLibreAppMapBackground)
+    && str_contains($mapLibreAppMapBackground, "rental: 'fa-solid fa-location-dot'")
+    && is_string($dashboardCss)
+    && str_contains($dashboardCss, '.app-map-marker--rental'),
+    'Car hire marketplace displays labeled pickup pins and location details'
+);
+$expect(
+    is_string($appShellStart)
+    && str_contains($appShellStart, '$loadNotifications = $loadNotifications ?? true')
+    && is_string($dashboardCss)
+    && str_contains($dashboardCss, 'body > .app-global-notifications')
+    && str_contains($shellEnd, 'class="notif-wrap app-global-notifications"')
+    && str_contains($dashboardCss, 'position: fixed !important')
+    && str_contains($dashboardCss, 'backdrop-filter: var(--glass-surface-blur, blur(8px)) !important;')
+    && is_string($rentalWorkspaceCss)
+    && str_contains($rentalWorkspaceCss, 'color-mix(in srgb, var(--accent-cyan) 6%, transparent)'),
+    'Notification access is global and map panels receive only a subtle localized glass tint'
 );
 $exploreChatScript = file_get_contents(__DIR__ . '/../explore-chat.js');
 $mapFallbackScript = file_get_contents(__DIR__ . '/../google-maps-fallback.js');

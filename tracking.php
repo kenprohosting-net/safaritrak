@@ -6,6 +6,17 @@ error_reporting(E_ALL);
 require_once __DIR__ . '/backend/config/database.php';
 require_once __DIR__ . '/backend/includes/auth-guard.php';
 
+$isPersistentAppFrame = ($_GET['app_frame'] ?? null) === '1';
+if (!$isPersistentAppFrame) {
+    $route = 'tracking.php';
+    $routeQuery = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    if ($routeQuery !== '') {
+        $route .= '?' . $routeQuery;
+    }
+    header('Location: app.php?' . http_build_query(['route' => $route]));
+    exit;
+}
+
 $userId = (int) $currentUser['id'];
 $csrfToken = st_csrf_token();
 
@@ -132,6 +143,7 @@ $isCancelled =
 SafariTrak - Journey Tracking
 </title>
 
+<?php if (!$isPersistentAppFrame): ?>
 <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -154,6 +166,10 @@ SafariTrak - Journey Tracking
 
 <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 <script src="map-style.js?v=<?= hash_file('sha256', __DIR__ . '/map-style.js') ?>"></script>
+<?php else: ?>
+<script src="persistent-app-frame.js?v=<?= hash_file('sha256', __DIR__ . '/persistent-app-frame.js') ?>"></script>
+<script src="route-directions.js?v=<?= hash_file('sha256', __DIR__ . '/route-directions.js') ?>"></script>
+<?php endif; ?>
 <script>
 try {
     const savedTheme = localStorage.getItem('safaritrak-theme');
@@ -759,6 +775,12 @@ Journey in progress
 
 </div>
 
+<?php if ($isPersistentAppFrame): ?>
+<p id="roadRouteStatus" class="tracking-road-status" role="status" aria-live="polite">
+Road route loading…
+</p>
+<?php endif; ?>
+
 <div class="stats">
 
 <div class="stat">
@@ -904,7 +926,9 @@ Journey cancelled
 <?php endif; ?>
 
 </span>
+<?php if (!$isPersistentAppFrame): ?>
 <span id="roadRouteStatus" role="status" aria-live="polite">Loading road route…</span>
+<?php endif; ?>
 
 </div>
 
@@ -1047,6 +1071,8 @@ let destinationMarker = null;
 let routeLine = null;
 
 let accuracyCircle = null;
+
+let parentMapCentered = false;
 
 let watchId = null;
 
@@ -1223,6 +1249,16 @@ function updateCurrentMarker(
     latLng,
     accuracy
 ) {
+    if (<?= $isPersistentAppFrame ? 'true' : 'false' ?>) {
+        window.SafariTrakPageMap?.setUserLocation(
+            Number(latLng[0]),
+            Number(latLng[1]),
+            16,
+            !parentMapCentered
+        );
+        parentMapCentered = true;
+        return;
+    }
 
     const icon =
         L.divIcon({
@@ -1421,6 +1457,50 @@ async function sendPosition(
 
 
 function createMap() {
+    if (<?= $isPersistentAppFrame ? 'true' : 'false' ?>) {
+        const features = [];
+        if (START_LAT !== null && START_LNG !== null) {
+            const start = { kind: 'start', lat: START_LAT, lng: START_LNG };
+            const destination = END_LAT !== null && END_LNG !== null
+                ? { kind: 'finish', lat: END_LAT, lng: END_LNG }
+                : null;
+            if (destination) {
+                start.route = [[START_LNG, START_LAT], [END_LNG, END_LAT]];
+                start.routeApproximate = true;
+                features.push(start, destination);
+            } else {
+                features.push(start);
+            }
+        }
+        window.SafariTrakPageMap?.setFeatures(features);
+        if (START_LAT !== null && START_LNG !== null && END_LAT !== null && END_LNG !== null) {
+            window.SafariTrakRouteDirections?.getDrivingRoute(
+                { lat: START_LAT, lng: START_LNG },
+                { lat: END_LAT, lng: END_LNG }
+            ).then(route => {
+                const start = {
+                    kind: 'start',
+                    lat: START_LAT,
+                    lng: START_LNG,
+                    route: route.coordinates,
+                    routeApproximate: false,
+                };
+                window.SafariTrakPageMap?.setFeatures([
+                    start,
+                    { kind: 'finish', lat: END_LAT, lng: END_LNG },
+                ]);
+                document.getElementById('roadRouteStatus').textContent =
+                    `Road route · ${(route.distance_meters / 1000).toFixed(1)} km · about ${Math.max(1, Math.round(route.duration_seconds / 60))} min.`;
+            }).catch(error => {
+                document.getElementById('roadRouteStatus').textContent =
+                    `Road route unavailable. The dashed line is an approximate direction. ${error.message || ''}`.trim();
+            });
+        } else {
+            document.getElementById('roadRouteStatus').textContent =
+                'Road route unavailable because a saved start or destination is missing.';
+        }
+        return;
+    }
 
     map =
         L.map(

@@ -2,9 +2,9 @@
     color-scheme: light;
     --bg-app: #EDF4FA;
     --glass-opacity: 0.4;
-    --bg-panel: rgba(151, 196, 221, 0.4);
-    --bg-panel-inner: rgba(211, 231, 244, 0.72);
-    --app-glass-surface: rgba(151, 196, 221, 0.4);
+    --bg-panel: rgba(241, 248, 252, 0.86);
+    --bg-panel-inner: rgba(228, 240, 248, 0.90);
+    --app-glass-surface: rgba(241, 248, 252, 0.86);
     --bg-input: #F2F8FC;
     --bg-pill: #DFEAF2;
     --bg-pill-active: #D1E6EF;
@@ -46,7 +46,7 @@
     --glass-blur: var(--glass-surface-blur);
     --glass-surface: var(--app-glass-surface);
     --glass-surface-border: #B8CEDC;
-    --glass-surface-blur: blur(8px);
+    --glass-surface-blur: blur(16px) saturate(125%);
     --glass-control: #F2F8FC;
     --glass-control-border: #B8CEDC;
     --glass-control-blur: blur(12px);
@@ -104,9 +104,9 @@ html.dark {
     color-scheme: dark;
     --glass-opacity: 0.4;
     --bg-app: #050817;
-    --bg-panel: rgba(16, 21, 45, 0.4);
-    --bg-panel-inner: rgba(16, 21, 45, 0.72);
-    --app-glass-surface: rgba(16, 21, 45, 0.4);
+    --bg-panel: rgba(11, 17, 36, 0.86);
+    --bg-panel-inner: rgba(20, 28, 51, 0.90);
+    --app-glass-surface: rgba(10, 16, 34, 0.86);
     --bg-input: #10152D;
     --bg-pill: #10152D;
     --bg-pill-active: rgba(0, 217, 255, 0.16);
@@ -148,7 +148,7 @@ html.dark {
     --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
     --glass-surface: var(--app-glass-surface);
     --glass-surface-border: #343D60;
-    --glass-surface-blur: blur(8px);
+    --glass-surface-blur: blur(16px) saturate(135%);
     --glass-control: #10152D;
     --glass-control-border: #343D60;
     --glass-control-blur: blur(12px);

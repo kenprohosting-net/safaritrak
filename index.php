@@ -7,15 +7,22 @@ if (empty($_SESSION['user_id'])) {
     exit;
 }
 
+$isPersistentAppFrame = ($_GET['app_frame'] ?? null) === '1';
+if (!$isPersistentAppFrame) {
+    header('Location: app.php?route=index.php');
+    exit;
+}
+
 require __DIR__ . '/backend/includes/auth-guard.php';
 
 $pageTitle = 'Explore';
 $pageHeading = st_greeting() . ', ' . $userName;
 $pageEyebrow = 'EXPLORE';
 $activeNav = 'dashboard';
-$loadMapLibre = true;
+$loadMapLibre = !$isPersistentAppFrame;
 $loadNotifications = true;
-$loadDashboardMap = true;
+$loadDashboardMap = !$isPersistentAppFrame;
+$loadDashboardPlanner = true;
 $isExploreDashboard = true;
 
 $db = safaritrak_db();
