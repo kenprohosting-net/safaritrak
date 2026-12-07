@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-if (strtolower(getenv('SAFARITRAK_ENV') ?: 'development') !== 'development') {
+if (strtolower(getenv('SAFARITRAK_ENV') ?: 'production') !== 'development') {
     fwrite(STDERR, "The demo car-hire seed is restricted to the development environment.\n");
     exit(1);
 }

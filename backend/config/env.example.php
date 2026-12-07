@@ -1,5 +1,6 @@
 <?php
 
+putenv('SAFARITRAK_ENV=development');
 putenv('SAFARITRAK_DB_HOST=127.0.0.1');
 putenv('SAFARITRAK_DB_NAME=safaritrak');
 putenv('SAFARITRAK_DB_USER=root');

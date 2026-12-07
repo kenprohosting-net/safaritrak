@@ -536,18 +536,7 @@ function renderMessages(messages, shouldScroll = true) {
       readStatus.setAttribute('aria-label', message.read_at ? 'Read' : 'Sent');
       footer.append(readStatus);
     }
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'delete-single-msg-btn';
-    remove.setAttribute('aria-label', 'Delete message');
-    remove.title = 'Delete message';
-    remove.style.cssText = 'background:none;border:none;color:#ef4444;cursor:pointer;font-size:12px;opacity:.7';
-    const icon = document.createElement('i');
-    icon.className = 'fa-solid fa-trash';
-    icon.setAttribute('aria-hidden', 'true');
-    remove.append(icon);
-    remove.addEventListener('click', () => deleteSingleMessage(message.id));
-    bubble.append(body, footer, remove);
+    bubble.append(body, footer);
     chatMessages.append(bubble);
   });
 
@@ -623,31 +612,6 @@ async function refreshActiveThread() {
     });
   } finally {
     threadRefreshInFlight = false;
-  }
-}
-
-async function deleteSingleMessage(messageId) {
-  if (!confirm('Delete this message?')) return;
-
-  try {
-    const response = await fetch('delete.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message_id: messageId }),
-    });
-
-    const data = await response.json();
-
-    if (!data.success) {
-      alert(data.message || 'Could not delete message.');
-      return;
-    }
-
-    const bubbleEl = document.querySelector(`.bubble[data-msg-id="${messageId}"]`);
-    if (bubbleEl) bubbleEl.remove();
-    await refreshActiveThread();
-  } catch (err) {
-    alert('An error occurred while deleting the message.');
   }
 }
 
