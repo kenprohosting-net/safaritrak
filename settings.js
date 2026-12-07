@@ -2,6 +2,23 @@
 // (data-tab-group / data-tab-panel-group) and modal open/close
 // (data-open-modal / data-close-modal) used elsewhere in the app.
 
+document.querySelectorAll('[data-settings-tab]').forEach((trigger) => {
+  trigger.addEventListener('click', () => {
+    const tabName = trigger.dataset.settingsTab;
+    const tabButton = [...document.querySelectorAll('[data-tab-group="settings"] [data-tab]')]
+      .find((button) => button.dataset.tab === tabName);
+    tabButton?.click();
+  });
+});
+
+const accountSupportButton = document.querySelector('[data-account-support]');
+const accountSupportNote = document.getElementById('accountSupportNote');
+accountSupportButton?.addEventListener('click', () => {
+  const isExpanded = accountSupportButton.getAttribute('aria-expanded') === 'true';
+  accountSupportButton.setAttribute('aria-expanded', String(!isExpanded));
+  if (accountSupportNote) accountSupportNote.hidden = isExpanded;
+});
+
 function stClearFieldErrors(ids) {
   ids.forEach((id) => {
     const el = document.getElementById(id);
@@ -84,6 +101,10 @@ saveProfileBtn?.addEventListener('click', async () => {
     }
 
     document.getElementById('settingPhone').value = data.user.phone_display || '';
+    const profileName = document.getElementById('accountProfileName');
+    const profileUsername = document.getElementById('accountProfileUsername');
+    if (profileName) profileName.textContent = data.user.full_name;
+    if (profileUsername) profileUsername.textContent = `@${data.user.username}`;
     document.querySelectorAll('.account b').forEach((el) => {
       el.textContent = data.user.full_name;
     });
@@ -146,6 +167,41 @@ updatePasswordBtn?.addEventListener('click', async () => {
   }
 });
 
+const saveConsentBtn = document.getElementById('saveConsentBtn');
+const consentStatus = document.getElementById('consentStatus');
+const consentError = document.getElementById('consentError');
+
+saveConsentBtn?.addEventListener('click', async () => {
+  const termsAccepted = document.getElementById('acceptCurrentTerms')?.checked;
+  const privacyAccepted = document.getElementById('acceptCurrentPrivacy')?.checked;
+  if (consentError) consentError.textContent = '';
+  if (!termsAccepted || !privacyAccepted) {
+    if (consentError) consentError.textContent = 'Review and accept both documents before continuing.';
+    return;
+  }
+
+  saveConsentBtn.disabled = true;
+  const originalText = saveConsentBtn.textContent;
+  saveConsentBtn.textContent = 'Saving...';
+  try {
+    const data = await stPostJson('backend/api/consent.php', {
+      terms: termsAccepted,
+      privacy: privacyAccepted,
+    });
+    if (!data.success) {
+      if (consentError) consentError.textContent = data.message || 'Your acceptance could not be recorded.';
+      return;
+    }
+    if (consentStatus) consentStatus.textContent = data.message;
+    document.getElementById('consentAcceptance')?.remove();
+  } catch (err) {
+    if (consentError) consentError.textContent = 'Something went wrong recording your acceptance. Please try again.';
+  } finally {
+    saveConsentBtn.disabled = false;
+    saveConsentBtn.textContent = originalText;
+  }
+});
+
 /* ---------------- Notification / privacy toggles ---------------- */
 
 document.querySelectorAll('input[type="checkbox"][data-setting]').forEach((checkbox) => {
@@ -181,9 +237,11 @@ function updateAvatarEverywhere(avatarPath, initials) {
     : initials;
 
   const preview = document.getElementById('profileAvatarPreview');
+  const accountProfile = document.getElementById('accountProfileAvatar');
   const sidebar = document.getElementById('sidebarAvatar');
   const header = document.getElementById('headerAvatar');
   if (preview) preview.innerHTML = html;
+  if (accountProfile) accountProfile.innerHTML = html;
   if (sidebar) sidebar.innerHTML = html;
   if (header) header.innerHTML = html;
 }
@@ -277,7 +335,7 @@ confirmDeleteAccountBtn?.addEventListener('click', async () => {
   confirmDeleteAccountBtn.textContent = 'Deleting...';
 
   try {
-    const data = await stPostJson('delete.php', { password });
+    const data = await stPostJson('backend/api/delete-account.php', { password });
 
     if (!data.success) {
       if (deleteAccountPasswordError) {

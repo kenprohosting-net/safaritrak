@@ -1,18 +1,19 @@
-# Dependencies
 /vendor/
-
-# Environment and sensitive configuration
-/backend/config/env.php
-
-# Cache and temporary files
-/backend/api/places/cache/*.json
-!/backend/api/places/cache/.htaccess
-*.log
-
-# Editor and IDE configurations
-.vscode/
-.idea/
-
-# OS metadata
+/node_modules/
+/backend/config/env.local.php
+.env
+.env.*
+!.env.example
+/storage/logs/*
+!/storage/logs/.gitkeep
+/uploads/avatars/*
+!/uploads/avatars/.htaccess
+/uploads/message-photos/*
+!/uploads/message-photos/.htaccess
 .DS_Store
 Thumbs.db
+desktop.ini
+/.idea/
+/.vscode/
+*.bak
+*.orig

@@ -2,6 +2,10 @@ togglePassword('toggleOrgPassword', 'orgPassword');
 
 const orgSignupForm = document.getElementById('orgSignupForm');
 if (orgSignupForm) {
+  const accountType = document.getElementById('orgAccountType');
+  if (new URLSearchParams(window.location.search).get('type') === 'car_hire') {
+    accountType.value = 'car_hire';
+  }
   const submitBtn = orgSignupForm.querySelector('.login-btn');
   const fieldIds = ['orgNameError', 'fullNameError', 'orgUsernameError', 'orgEmailError', 'orgPhoneError', 'orgPasswordError', 'orgTermsError'];
 
@@ -46,7 +50,7 @@ if (orgSignupForm) {
       valid = false;
     }
 
-    if (password.value.trim().length < 6) {
+    if (password.value.length < 12 || new TextEncoder().encode(password.value).length > 1024) {
       showError('orgPasswordError', true);
       valid = false;
     }
@@ -61,6 +65,7 @@ if (orgSignupForm) {
     setSubmitting(submitBtn, true, 'Create organization account');
     const { ok, data } = await postJSON('backend/api/org/signup.php', {
       org_name: orgName.value.trim(),
+      account_type: document.getElementById('orgAccountType').value,
       full_name: fullName.value.trim(),
       username: username.value.trim(),
       email: email.value.trim(),
