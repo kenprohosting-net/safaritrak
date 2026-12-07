@@ -1,5 +1,10 @@
 <?php
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $checks = 0;
 require_once __DIR__ . '/../backend/includes/mailer.php';
 require_once __DIR__ . '/../backend/includes/geo.php';

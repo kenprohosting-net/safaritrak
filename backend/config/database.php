@@ -16,7 +16,7 @@ function safaritrak_db(): PDO {
     $name = getenv('SAFARITRAK_DB_NAME') ?: 'safaritrak';
     $user = getenv('SAFARITRAK_DB_USER') ?: 'root';
     $pass = getenv('SAFARITRAK_DB_PASS') ?: '';
-    $environment = strtolower(getenv('SAFARITRAK_ENV') ?: 'development');
+    $environment = strtolower(getenv('SAFARITRAK_ENV') ?: 'production');
 
     if (!in_array($environment, ['development', 'testing', 'production'], true)) {
         throw new RuntimeException('SafariTrak environment configuration is invalid.');

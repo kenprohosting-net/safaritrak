@@ -1,9 +1,15 @@
 <?php
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../backend/includes/session.php';
 require_once __DIR__ . '/../backend/includes/rate-limit.php';
 require_once __DIR__ . '/../backend/includes/password-policy.php';
 require_once __DIR__ . '/../backend/includes/migration-checksum.php';
+require_once __DIR__ . '/../backend/includes/app-url.php';
 
 $checks = 0;
 $passed = [];
@@ -15,12 +21,45 @@ $expect = static function (bool $condition, string $message) use (&$checks, &$pa
     $passed[] = $message;
 };
 
+$previousDevMode = getenv('SAFARITRAK_DEV_MODE');
+$previousEnvironment = getenv('SAFARITRAK_ENV');
+$previousRateLimitSecret = getenv('SAFARITRAK_RATE_LIMIT_SECRET');
+$previousAppUrl = getenv('SAFARITRAK_APP_URL');
+$previousRemoteAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+putenv('SAFARITRAK_ENV=development');
+putenv('SAFARITRAK_RATE_LIMIT_SECRET');
 $expect(hash_equals(st_rate_limit_key('login', 'alice'), st_rate_limit_key('login', 'alice')), 'rate-limit keys are stable');
 $expect(st_rate_limit_key('login', 'alice') !== st_rate_limit_key('login', 'bob'), 'rate-limit keys are scoped to their input');
 $expect(st_rate_limit_key('login', 'alice') !== st_rate_limit_key('register', 'alice'), 'rate-limit buckets have separate keys');
-$previousDevMode = getenv('SAFARITRAK_DEV_MODE');
-$previousEnvironment = getenv('SAFARITRAK_ENV');
-$previousRemoteAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+putenv('SAFARITRAK_ENV');
+putenv('SAFARITRAK_RATE_LIMIT_SECRET');
+putenv('SAFARITRAK_APP_URL');
+putenv('SAFARITRAK_DEV_MODE=1');
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+$expect(!st_is_local_development_request(), 'an unset environment fails closed for local development conveniences');
+$defaultSecretRejected = false;
+try {
+    st_rate_limit_key('login', 'alice');
+} catch (RuntimeException) {
+    $defaultSecretRejected = true;
+}
+$expect($defaultSecretRejected, 'an unset environment requires a production rate-limit secret');
+$defaultAppUrlRejected = false;
+try {
+    st_app_url();
+} catch (RuntimeException) {
+    $defaultAppUrlRejected = true;
+}
+$expect($defaultAppUrlRejected, 'an unset environment requires SAFARITRAK_APP_URL in production');
+putenv('SAFARITRAK_ENV=development');
+$_SERVER['HTTP_HOST'] = "evil.example\r\nInjected: 1";
+$expect(st_app_url() === 'http://localhost', 'development app URL rejects malformed host headers');
+unset($_SERVER['HTTP_HOST']);
+if ($previousAppUrl === false) {
+    putenv('SAFARITRAK_APP_URL');
+} else {
+    putenv('SAFARITRAK_APP_URL=' . $previousAppUrl);
+}
 putenv('SAFARITRAK_DEV_MODE=0');
 putenv('SAFARITRAK_ENV=development');
 $_SERVER['REMOTE_ADDR'] = '::1';
@@ -44,6 +83,11 @@ if ($previousEnvironment === false) {
     putenv('SAFARITRAK_ENV');
 } else {
     putenv('SAFARITRAK_ENV=' . $previousEnvironment);
+}
+if ($previousRateLimitSecret === false) {
+    putenv('SAFARITRAK_RATE_LIMIT_SECRET');
+} else {
+    putenv('SAFARITRAK_RATE_LIMIT_SECRET=' . $previousRateLimitSecret);
 }
 if ($previousRemoteAddress === null) {
     unset($_SERVER['REMOTE_ADDR']);
@@ -128,6 +172,7 @@ try {
     @unlink($crlfMigration);
 }
 
+putenv('SAFARITRAK_ENV=testing');
 $db = new PDO('sqlite::memory:');
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec(
@@ -152,6 +197,11 @@ $setOldWindow = $db->prepare(
 );
 $setOldWindow->execute([$oldWindow, 'test', st_rate_limit_key('test', 'client')]);
 $expect(st_rate_limit_consume($db, 'test', 'client', 2, 60) === 0, 'rate limit resets an expired window');
+if ($previousEnvironment === false) {
+    putenv('SAFARITRAK_ENV');
+} else {
+    putenv('SAFARITRAK_ENV=' . $previousEnvironment);
+}
 
 $_SERVER['HTTP_HOST'] = 'localhost:8080';
 $_SERVER['HTTPS'] = 'off';

@@ -10,6 +10,9 @@
 !/uploads/avatars/.htaccess
 /uploads/message-photos/*
 !/uploads/message-photos/.htaccess
+/*.zip
+/*backup*.sql
+/s-trak-main/
 .DS_Store
 Thumbs.db
 desktop.ini

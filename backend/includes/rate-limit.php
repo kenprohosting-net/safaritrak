@@ -2,7 +2,7 @@
 
 function st_rate_limit_key(string $bucket, string $value): string {
     $secret = getenv('SAFARITRAK_RATE_LIMIT_SECRET') ?: '';
-    $production = strtolower(getenv('SAFARITRAK_ENV') ?: 'development') === 'production';
+    $production = strtolower(getenv('SAFARITRAK_ENV') ?: 'production') === 'production';
     if ($production && strlen($secret) < 32) {
         throw new RuntimeException('Authentication rate limiting requires a configured production secret.');
     }
@@ -13,7 +13,7 @@ function st_rate_limit_key(string $bucket, string $value): string {
 }
 
 function st_is_local_development_request(): bool {
-    $environment = strtolower(trim(getenv('SAFARITRAK_ENV') ?: 'development'));
+    $environment = strtolower(trim(getenv('SAFARITRAK_ENV') ?: 'production'));
 
     return getenv('SAFARITRAK_DEV_MODE') === '1'
         && in_array($environment, ['development', 'testing'], true)

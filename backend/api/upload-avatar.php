@@ -30,6 +30,25 @@ st_start_session();
 st_require_method('POST');
 $userId = st_require_login();
 
+function st_delete_old_avatar($oldPath, string $uploadsDir): void {
+    if (!is_string($oldPath) || !preg_match('#\Auploads/avatars/user-\d+-[a-f0-9]+\.(?:jpg|png|webp)\z#', $oldPath)) {
+        return;
+    }
+
+    $realUploadsDir = realpath($uploadsDir);
+    $oldFile = realpath(__DIR__ . '/../../' . $oldPath);
+    if ($realUploadsDir === false || $oldFile === false) {
+        return;
+    }
+
+    $prefix = rtrim($realUploadsDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (strncmp($oldFile, $prefix, strlen($prefix)) === 0 && is_file($oldFile)) {
+        @unlink($oldFile);
+    }
+}
+
+$uploadsDir = __DIR__ . '/../../uploads/avatars';
+
 if (!empty($_POST['remove'])) {
     $pdo = safaritrak_db();
     $existing = $pdo->prepare('SELECT avatar_path FROM users WHERE id = ?');
@@ -37,13 +56,7 @@ if (!empty($_POST['remove'])) {
     $oldPath = $existing->fetchColumn();
 
     $pdo->prepare('UPDATE users SET avatar_path = NULL WHERE id = ?')->execute([$userId]);
-
-    if ($oldPath && strpos($oldPath, 'uploads/avatars/') === 0) {
-        $oldFile = __DIR__ . '/../../' . $oldPath;
-        if (is_file($oldFile)) {
-            @unlink($oldFile);
-        }
-    }
+    st_delete_old_avatar($oldPath, $uploadsDir);
 
     st_json_ok(['avatar_path' => null]);
     exit;
@@ -69,6 +82,11 @@ if ($file['error'] !== UPLOAD_ERR_OK) {
     exit;
 }
 
+if (!is_uploaded_file($file['tmp_name']) || (int) $file['size'] < 1) {
+    st_json_error('Choose a valid photo to upload.');
+    exit;
+}
+
 $maxBytes = 4 * 1024 * 1024;
 if ($file['size'] > $maxBytes) {
     st_json_error('Please choose an image smaller than 4 MB.');
@@ -81,32 +99,37 @@ $allowed = [
     'image/webp' => 'webp',
 ];
 
-$mime = null;
-if (function_exists('finfo_open')) {
-    $finfo = @finfo_open(FILEINFO_MIME_TYPE);
-    if ($finfo) {
-        $mime = finfo_file($finfo, $file['tmp_name']);
-        finfo_close($finfo);
-    }
-}
-
 $imageInfo = @getimagesize($file['tmp_name']);
 if ($imageInfo === false) {
     st_json_error('That file does not look like a valid image.');
     exit;
 }
 
-if (!$mime) {
-    $mime = $imageInfo['mime'] ?? null;
+$imageMime = (string) ($imageInfo['mime'] ?? '');
+$detectedMime = $imageMime;
+if (function_exists('finfo_open')) {
+    $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+    if ($finfo === false) {
+        st_json_error('Server could not validate that photo.', 500);
+        exit;
+    }
+    $detectedMime = (string) finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
 }
 
-if (!isset($allowed[$mime])) {
+if (!isset($allowed[$imageMime]) || $detectedMime !== $imageMime) {
     st_json_error('Please upload a JPG, PNG or WEBP image.');
     exit;
 }
 
-$extension = $allowed[$mime];
-$uploadsDir = __DIR__ . '/../../uploads/avatars';
+$width = (int) ($imageInfo[0] ?? 0);
+$height = (int) ($imageInfo[1] ?? 0);
+if ($width < 1 || $height < 1 || $width > 10000 || $height > 10000 || $width * $height > 40000000) {
+    st_json_error('That image has dimensions that are too large to upload.');
+    exit;
+}
+
+$extension = $allowed[$imageMime];
 
 if (!is_dir($uploadsDir)) {
     if (!mkdir($uploadsDir, 0755, true) && !is_dir($uploadsDir)) {
@@ -139,12 +162,7 @@ $publicPath = 'uploads/avatars/' . $filename;
 $update = $pdo->prepare('UPDATE users SET avatar_path = ? WHERE id = ?');
 $update->execute([$publicPath, $userId]);
 
-if ($oldPath && strpos($oldPath, 'uploads/avatars/') === 0) {
-    $oldFile = __DIR__ . '/../../' . $oldPath;
-    if (is_file($oldFile)) {
-        @unlink($oldFile);
-    }
-}
+st_delete_old_avatar($oldPath, $uploadsDir);
 
 st_json_ok(['avatar_path' => $publicPath]);
 exit;
